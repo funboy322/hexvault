@@ -1,81 +1,146 @@
-![Rogulike Browser Boilerplate header](header.png)
+# Hex Vault
 
-# Hello!
+Hex Vault is an INITIATE-ready extraction roguelike built on Initia's MiniEVM stack.
 
-Roguelike Browser Boilerplate helps you get your web based roguelike up and running fast.
+Players enter the vault, open caches through transaction-like claim prompts, extract the Hex Core, and finish the run by minting:
 
-The boilerplate takes care of the boring stuff so you can focus on the fun part: making the game.
-It includes **level generation, rooms, scenery, item boxes, inventory, an example monster implementation, splash screen, start screen, credits screen, instructions screen, settings screen, menus, pixel styled UI, win/lose condition screens, sound effects, juicy CSS game animations**. It works on **mobile and desktop** with a custom touch-screen interface.
+- `Vault Shards` as the fungible level reward
+- `Clearance Pass` as the completion NFT
 
-Roguelike Browser Boilerplate is fully open source and **MIT licensed**.
+The project combines a fast browser game loop with wallet-native UX:
 
-Yes, that means **you can use it for commercial projects**, no problem.
+- wallet connect
+- AutoSign / ghost-wallet flow
+- cache claims as explicit transaction moments
+- onchain reward contracts for end-of-run minting
 
-# [Play the demo game](https://chr15m.github.io/roguelike-browser-boilerplate/)
+## What Makes It Initia-Native
 
-# Documentation
+- Uses `@initia/interwovenkit-react` for wallet, bridge, and AutoSign UX
+- Targets Initia MiniEVM for reward minting
+- Ships a real reward contract stack:
+  - `VaultShards.sol`
+  - `ClearancePass.sol`
+  - `HexVaultRewards.sol`
+- Supports legacy EVM transaction flow required for MiniEVM contract writes
 
-Check out the [documentation](./Documentation.md) for detailed instructions on **getting started** and how to customise the boilerplate.
+## Project Structure
 
-# Video tutorials
+- `index.html`, `main.js`, `style.css`: game, landing page, and UI flow
+- `src/wallet-shell.jsx`: live Initia wallet integration
+- `src/hex-vault-contracts.js`: MiniEVM chain + ABI config
+- `contracts/`: Solidity contracts for token + NFT + rewards
+- `scripts/deploy-hex-vault.js`: deploy script for MiniEVM
 
-You can check out this [YouTube playlist of tutorial screencasts explaining how to use the boilerplate](https://www.youtube.com/playlist?list=PL5dyN9XHelZOl2yTZQu9IA4SQFcA3giac) to make your own Roguelike game in a step-by-step way. Here's a list of the episodes included:
+## Screens
 
-### Episodes
+### Landing
 
-- [Introduction](https://www.youtube.com/watch?v=28dvHfd4fIU&list=PL5dyN9XHelZOl2yTZQu9IA4SQFcA3giac&index=2&t=0s)
-- [A first look at the default game](https://www.youtube.com/watch?v=d1zhoXwOdtQ&list=PL5dyN9XHelZOl2yTZQu9IA4SQFcA3giac&index=3&t=0s)
-- [Customising the title and user interface](https://www.youtube.com/watch?v=U4rfM3ksF9c&list=PL5dyN9XHelZOl2yTZQu9IA4SQFcA3giac&index=4&t=0s)
-- [Customising the graphics and tileset](https://www.youtube.com/watch?v=kto78PSTMkw&list=PL5dyN9XHelZOl2yTZQu9IA4SQFcA3giac&index=5&t=0s)
-- [Adding 8-bit sound effects](https://www.youtube.com/watch?v=JYr7LkKlzK0&list=PL5dyN9XHelZOl2yTZQu9IA4SQFcA3giac&index=5)
-- [Making your own maps](https://www.youtube.com/watch?v=m62UM2SRHUA&list=PL5dyN9XHelZOl2yTZQu9IA4SQFcA3giac&index=6)
+![Hex Vault landing](./output/contract-check/title.png)
 
-# How to support RBB
+### Gameplay
 
-Buy the [itch.io zip file package of the boilerplate](https://chr15m.itch.io/roguelike-browser-boilerplate):
+![Hex Vault gameplay](./output/contract-check/game.png)
 
-[![Roguelike Browser Boilerplate itch page](./screenshots/itch-embed.png)](https://chr15m.itch.io/roguelike-browser-boilerplate)
+### Reward Debrief
 
-The [itch.io package](https://chr15m.itch.io/roguelike-browser-boilerplatae) also comes with a nice 47 page PDF guide:
+![Hex Vault reward screen](./output/contract-check/mint-disabled.png)
 
-[<img src="./screenshots/PDF.png" width="200"/>](https://chr15m.itch.io/roguelike-browser-boilerplate)
+## Local Run
 
-## Contributing
+Install dependencies:
 
-If you improve RBB and you want to contribute your fix or feature just open a PR.
-I'll merge clean, modular PRs that fix one thing per commit in a way that is easy to read and test.
-Thanks!
+```bash
+npm install
+```
 
-# Games made with RBB
+Start the game with wallet support:
 
-[Asterogue, a sci fi roguelike](https://asterogue.space) set in the interior caverns of an asteroid.
+```bash
+npm start
+```
 
-[<img src="https://img.itch.zone/aW1hZ2UvNzYwMDkxLzQ0ODg4MTMuZ2lm/347x500/aTDwJZ.gif" width="350"/>](https://chr15m.itch.io/asterogue)
+Open:
 
-[Smallest Quest](https://thepunkcollective.itch.io/smallest-quest) is a simple kid-friendly hand drawn roguelike.
+```text
+http://127.0.0.1:4173
+```
 
-[<img src="https://img.itch.zone/aW1hZ2UvMTA2NjE3MS82ODkwMDM4LmdpZg==/347x500/XdzY%2BJ.gif" width="350"/>](https://thepunkcollective.itch.io/smallest-quest)
+Build production assets:
 
-To get your game listed here just send me a PR.
+```bash
+npm run build
+```
 
-# Roguelike Celebration talk
+## Contracts
 
-[Building Juicy Minimal Roguelikes in the Browser](https://www.youtube.com/watch?v=dJbUmDsyJRw).
+Compile contracts:
 
-[![Roguelike Celebration Video thumbnail](./screenshots/roguelike-celebration-video-thumbnail.png)](https://www.youtube.com/watch?v=dJbUmDsyJRw)
+```bash
+npm run contracts:compile
+```
 
-# Credits
+Deploy contracts to MiniEVM:
 
-The following third party properties are used in the boilerplate:
+```bash
+cp .env.example .env
+# fill PRIVATE_KEY and RPC values
+npm run contracts:deploy
+```
 
- * [ROT.js](https://ondras.github.io/rot.js/hp/) (BSD license)
- * [kenney.nl Micro Rogue tileset](https://kenney.nl/assets/micro-roguelike) (CC0 1.0 Universal license)
- * [NES.css](https://nostalgic-css.github.io/NES.css/) (MIT License)
- * [sfxr.me](https://sfxr.me) (Public domain)
- * [Pixel coin image](https://opengameart.org/content/spinning-pixel-coin-0) (CC-BY 3.0 license)
+Full step-by-step deployment notes are in [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
 
-# Thanks!
+After deployment, copy the emitted contract addresses into:
 
-Thanks for checking out RBB. I hope you find it useful.
+- `VITE_VAULT_SHARDS_CONTRACT`
+- `VITE_CLEARANCE_PASS_CONTRACT`
+- `VITE_HEX_VAULT_REWARDS_CONTRACT`
 
-Sign up to my newsletter at <https://mccormick.cx> to find out when I make new stuff.
+Then restart:
+
+```bash
+npm start
+```
+
+## Submission Checklist
+
+Before DoraHacks submission, make sure the repo includes:
+
+- project description and user flow
+- install and run instructions
+- contract deployment instructions
+- contract addresses after live deployment
+- demo video link
+- screenshots or gameplay GIFs
+- clear statement of what is onchain
+- attribution for the original MIT base repo
+
+A working checklist is available in [docs/SUBMISSION_CHECKLIST.md](./docs/SUBMISSION_CHECKLIST.md).
+
+## Current Status
+
+- Browser game and landing page are working locally
+- Wallet shell is integrated
+- Reward contracts compile successfully
+- Frontend contract mint flow is wired
+- Live onchain minting still requires:
+  - funded MiniEVM deployer key
+  - live contract deployment
+  - `.env` contract addresses
+
+## Attribution
+
+Hex Vault is built on top of the open-source [Roguelike Browser Boilerplate](https://github.com/chr15m/roguelike-browser-boilerplate), which is released under the MIT License.
+
+This project keeps that attribution intentionally. The boilerplate provided the original browser-roguelike foundation, while Hex Vault adds:
+
+- a new theme and brand
+- a new landing page and UX shell
+- run modes and ghost-charge mechanics
+- debrief and reward loop
+- Initia wallet integration
+- MiniEVM reward contracts
+
+## License
+
+This project inherits and preserves the MIT-compatible open-source foundation from the original boilerplate. See [LICENSE.txt](./LICENSE.txt).

@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en-us">
   <head>
-    <title>Roguelike Browser Boilerplate</title>
+    <title>Hex Vault</title>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="Your game description goes here.">
+    <meta name="description" content="Hex Vault is an INITIATE-native extraction roguelike where cache opens become signed transactions and successful runs can mint rewards.">
     <link rel="icon" href="icon.png">
     <script src="https://cdn.jsdelivr.net/npm/rot-js@2/dist/rot.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/chr15m/jsfxr@42a643f/riffwave.js"></script>
@@ -14,64 +14,183 @@
     <link href="style.css" rel="stylesheet" id="style">
   </head>
   <body>
+    <script>
+      window.__genesisHeistDisableWalletShell =
+        window.location.protocol === "file:"
+          ? "Wallet connect needs a local server. Use npm run dev, npm run preview, or python3 -m http.server."
+          : null;
+    </script>
 
     <!-- boilerplate splash -->
     <div class="screen" id="plate">
       <div>
         <img src="icon.png" id="logo">
-        <p>Roguelike<br/>Browser<br/>Boilerplate</p>
+        <p>Hex<br/>Vault</p>
       </div>
     </div>
 
     <!-- title screen -->
     <div id="title" class="screen">
-      <div class="game-title-animation">
-        <!-- The game title is set dynamically at the start of main.js -->
-        <svg id="game-title" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <path id="curve" d="M 100 150 C 200 100 500 100 600 150"/>
-          </defs>
-          <text stroke-width="10px" stroke="white">
-            <textPath xlink:href="#curve" text-anchor="middle" startOffset="50%">
-              <tspan class="game-title-text">Roguelike</tspan>
-            </textPath>
-          </text>
-          <text fill="#e33" stroke-width="10px">
-            <textPath xlink:href="#curve" text-anchor="middle" startOffset="50%">
-              <tspan class="game-title-text">Roguelike</tspan>
-            </textPath>
-          </text>
-        </svg>
+      <div class="title-shell game-title-animation">
+        <section class="title-copy">
+          <div class="title-brandmark">
+            <img src="icon.png" alt="Hex Vault mark">
+          </div>
+          <p class="title-kicker">INITIATE BUILD // WALLET-NATIVE ROGUELIKE</p>
+          <h1 id="game-title" class="game-title-stack">
+            <span class="game-title-text">Hex</span>
+            <span class="game-title-text">Vault</span>
+          </h1>
+          <p class="title-lead">
+            A wallet-native extraction run built for INITIATE. Crack live vault caches through
+            transaction-style claims, recover the Hex Core, and finish with reward mints that turn
+            your run into collectible onchain proof.
+          </p>
+          <div class="title-meta">
+            <div class="meta-card">
+              <span class="meta-label">Chest Loop</span>
+              <strong>Cache Claims as Tx</strong>
+            </div>
+            <div class="meta-card">
+              <span class="meta-label">Endgame Mint</span>
+              <strong>Shards + Clearance NFT</strong>
+            </div>
+            <div class="meta-card">
+              <span class="meta-label">Objective</span>
+              <strong>Claim, Extract, Mint</strong>
+            </div>
+          </div>
+          <div class="landing-flow">
+            <div class="flow-card">
+              <span class="flow-index">01</span>
+              <strong>Enter the vault</strong>
+              <p>Pick a run profile, connect a wallet, and arm AutoSign if you want fast claim flow.</p>
+            </div>
+            <div class="flow-card">
+              <span class="flow-index">02</span>
+              <strong>Open caches as txs</strong>
+              <p>Every vault chest becomes a claim prompt, turning looting into visible wallet-native UX.</p>
+            </div>
+            <div class="flow-card">
+              <span class="flow-index">03</span>
+              <strong>Extract the Hex Core</strong>
+              <p>Break line-of-sight, jam the Warden, and return to the uplink before the run collapses.</p>
+            </div>
+          </div>
+        </section>
+        <section id="options" class="title-panels">
+          <div id="menu" class="ops-panel nes-container is-rounded is-dark">
+            <p class="panel-eyebrow">Ops Deck</p>
+            <label>
+              <input type="radio"
+                     value="instructions"
+                     class="nes-radio is-dark"
+                     name="menu-items"
+                     checked/>
+              <span>Mission Brief</span>
+            </label>
+            <label>
+              <input type="radio"
+                     value="settings"
+                     class="nes-radio is-dark"
+                     name="menu-items"/>
+              <span>Rig Status</span>
+            </label>
+            <label>
+              <input type="radio"
+                     value="credits"
+                     class="nes-radio is-dark"
+                     name="menu-items"/>
+              <span>Attribution</span>
+            </label>
+          </div>
+          <div id="run-mode-panel" class="ops-panel nes-container is-rounded is-dark">
+            <p class="panel-eyebrow">Run Mode</p>
+            <label>
+              <input type="radio"
+                     value="silent"
+                     class="nes-radio is-dark run-mode"
+                     name="run-mode"
+                     checked/>
+              <span>Silent</span>
+            </label>
+            <label>
+              <input type="radio"
+                     value="greedy"
+                     class="nes-radio is-dark run-mode"
+                     name="run-mode"/>
+              <span>Greedy</span>
+            </label>
+            <label>
+              <input type="radio"
+                     value="speed"
+                     class="nes-radio is-dark run-mode"
+                     name="run-mode"/>
+              <span>Speed</span>
+            </label>
+            <p id="run-mode-desc">Safer route: extra integrity, slower Warden, fewer cache claims.</p>
+          </div>
+          <div class="ops-panel mission-panel nes-container is-rounded is-dark">
+            <p class="panel-eyebrow">Why It Fits INITIATE</p>
+            <ul class="mission-list">
+              <li>Turns cache looting into visible transaction UX.</li>
+              <li>Uses wallet session state as a gameplay layer, not just login chrome.</li>
+              <li>Ends each successful run with collectible reward minting.</li>
+            </ul>
+          </div>
+          <div class="ops-panel initia-panel nes-container is-rounded is-dark">
+            <p class="panel-eyebrow">Initia Access</p>
+            <p class="shell-summary" id="shell-summary">Wallet offline. Bridge locked. AutoSign unavailable.</p>
+            <div class="shell-grid">
+              <div>
+                <span class="shell-label">Wallet</span>
+                <strong id="wallet-status">Offline</strong>
+              </div>
+              <div>
+                <span class="shell-label">Ghost Wallet</span>
+                <strong id="autosign-status">Disabled</strong>
+              </div>
+              <div>
+                <span class="shell-label">Bridge</span>
+                <strong id="bridge-status">Standby</strong>
+              </div>
+              <div>
+                <span class="shell-label">Run Proof</span>
+                <strong id="proof-status">Pending</strong>
+              </div>
+            </div>
+            <div class="shell-actions">
+              <button id="connect-wallet" class="shell-btn" type="button">Connect</button>
+              <button id="toggle-autosign" class="shell-btn" type="button">Enable AutoSign</button>
+              <button id="open-bridge" class="shell-btn" type="button">Bridge</button>
+            </div>
+          </div>
+          <div class="ops-panel rewards-panel nes-container is-rounded is-dark">
+            <p class="panel-eyebrow">Reward Loop</p>
+            <div class="reward-preview">
+              <div>
+                <span class="shell-label">Level Token</span>
+                <strong>Vault Shards</strong>
+              </div>
+              <div>
+                <span class="shell-label">Completion NFT</span>
+                <strong>Clearance Pass</strong>
+              </div>
+            </div>
+            <p class="panel-copy">Successful runs unlock a token mint and a vault clearance collectible tied to the signed extraction.</p>
+          </div>
+          <div class="ops-panel partners-panel nes-container is-rounded is-dark">
+            <p class="panel-eyebrow">Partners</p>
+            <div class="partner-list">
+              <span class="partner-pill">INITIATE</span>
+              <span class="partner-pill">Initia</span>
+              <span class="partner-pill">InterwovenKit</span>
+              <span class="partner-pill">Privy</span>
+            </div>
+          </div>
+          <button id="play" class="nes-btn is-success action">Launch Run</button>
+        </section>
       </div>
-      <div id="options">
-        <div id="menu" class="nes-container is-rounded is-dark">
-          <label>
-            <input type="radio"
-                   value="instructions"
-                   class="nes-radio is-dark"
-                   name="menu-items"
-                   checked/>
-            <span>Instructions</span>
-          </label>
-		  <br/>
-          <label>
-            <input type="radio"
-                   value="settings"
-                   class="nes-radio is-dark"
-                   name="menu-items"/>
-            <span>Settings</span>
-          </label>
-		  <br/>
-          <label>
-            <input type="radio"
-                   value="credits"
-                   class="nes-radio is-dark"
-                   name="menu-items"/>
-            <span>Credits</span>
-          </label>
-        </div>
-      </div>
-      <button id="play" class="nes-btn is-success action">Play</button>
     </div>
 
     <!-- settings screen -->
@@ -86,7 +205,7 @@
     <!-- credits screen -->
     <div id="credits" class="screen modal">
       <div class="nes-container is-rounded is-dark">
-        <p>By Your Name</p>
+        <p>By Ilyas + Codex</p>
         <p>Made with:</p>
         <p><a href="https://chr15m.itch.io/roguelike-browser-boilerplate"
               target="_blank">
@@ -116,31 +235,64 @@
     <div id="instructions" class="screen modal">
       <p>Instructions</p>
       <div class="nes-container is-rounded is-dark">
-        <p>You must find The Amulet and avoid getting captured by The Monster</p>
-        <p>Use the arrow keys to move around. To look in a chest move over it.</p>
+        <p>Recover the Hex Core and extract before the Warden reaches you.</p>
+        <p>Use the arrow keys to move. Walk over caches to trigger a claim transaction and collect glimmer.</p>
+        <p>Press Space to spend a Ghost Charge and jam the Warden for a short window.</p>
       </div>
       <button class="nes-btn is-success action">Ok</button>
     </div>
 
     <!-- win screen -->
     <div id="win" class="screen modal">
-      <p class="nes-container is-rounded is-dark">Win!</p>
+      <p class="nes-container is-rounded is-dark">Extraction Complete</p>
       <div class="nes-container is-rounded is-dark">
         <p><div class="sprite amulet"></div></p>
-        <p>You found The Amulet and won the game!</p>
-        <p>You had <span class="gold-stat"></span> gold and <span class="xp-stat"></span> XP.</p>
+        <p>You recovered the Hex Core.</p>
+        <p>You left with <span class="gold-stat"></span> glimmer and <span class="xp-stat"></span> sync.</p>
+        <p class="proof-line">Run Proof <span class="proof-status-line">Pending</span></p>
+        <div class="mint-grid">
+          <p>Vault Shards <span class="reward-token-stat">Ready</span></p>
+          <p>Clearance NFT <span class="reward-nft-stat">Ready</span></p>
+        </div>
+        <div class="debrief-grid">
+          <p>Mode <span class="run-mode-stat"></span></p>
+          <p>Result <span class="result-stat"></span></p>
+          <p>Shard <span class="shard-stat"></span></p>
+          <p>Caches <span class="cache-stat"></span></p>
+          <p>Steps <span class="step-stat"></span></p>
+          <p>Charges Used <span class="charge-stat"></span></p>
+          <p>Warden Kills <span class="warden-stat"></span></p>
+          <p>Extraction <span class="extract-stat"></span></p>
+        </div>
+        <div class="reward-actions">
+          <button id="mint-shards-win" class="nes-btn is-success shell-proof-btn" type="button">Mint Vault Shards</button>
+          <button id="mint-nft-win" class="nes-btn is-success shell-proof-btn" type="button">Mint Clearance NFT</button>
+          <button id="submit-proof-win" class="nes-btn is-success shell-proof-btn" type="button">Submit Proof</button>
+        </div>
       </div>
       <button class="nes-btn is-success action">Ok</button>
     </div>
 
     <!-- lose screen -->
     <div id="lose" class="screen modal">
-      <p>Lose!</p>
+      <p>Signal Lost</p>
       <div class="nes-container is-rounded is-dark">
         <div class="sprite tomb"></div>
-        <p>Oh no, The Monster got you.</p>
-        <p>You're dead.</p>
-        <p>You had <span class="gold-stat"></span> gold and <span class="xp-stat"></span> XP.</p>
+        <p>The Warden caught your signal.</p>
+        <p>Your run collapsed before extraction.</p>
+        <p>You held <span class="gold-stat"></span> glimmer and <span class="xp-stat"></span> sync.</p>
+        <p class="proof-line">Run Proof <span class="proof-status-line">Pending</span></p>
+        <div class="debrief-grid">
+          <p>Mode <span class="run-mode-stat"></span></p>
+          <p>Result <span class="result-stat"></span></p>
+          <p>Shard <span class="shard-stat"></span></p>
+          <p>Caches <span class="cache-stat"></span></p>
+          <p>Steps <span class="step-stat"></span></p>
+          <p>Charges Used <span class="charge-stat"></span></p>
+          <p>Warden Kills <span class="warden-stat"></span></p>
+          <p>Extraction <span class="extract-stat"></span></p>
+        </div>
+        <button id="submit-proof-lose" class="nes-btn is-success shell-proof-btn" type="button">Submit Proof</button>
       </div>
       <button class="nes-btn is-success action">Ok</button>
     </div>
@@ -150,6 +302,57 @@
       <div id="canvas"></div>
       <div id="message" class="nes-container is-rounded is-dark hide"></div>
       <div id="hud" class="nes-container is-rounded is-dark"></div>
+      <div id="mission-control" class="nes-container is-rounded is-dark">
+        <p class="panel-eyebrow">Mission Control</p>
+        <div class="control-row">
+          <span>Wallet</span>
+          <strong id="game-wallet-status">Offline</strong>
+        </div>
+        <div class="control-row">
+          <span>AutoSign</span>
+          <strong id="game-autosign-status">Disabled</strong>
+        </div>
+        <div class="control-row">
+          <span>Bridge</span>
+          <strong id="game-bridge-status">Standby</strong>
+        </div>
+        <div class="control-row">
+          <span>Proof</span>
+          <strong id="game-proof-status">Pending</strong>
+        </div>
+        <div class="shell-actions shell-actions-compact">
+          <button id="game-connect-wallet" class="shell-btn" type="button">Connect</button>
+          <button id="game-toggle-autosign" class="shell-btn" type="button">AutoSign</button>
+          <button id="game-open-bridge" class="shell-btn" type="button">Bridge</button>
+        </div>
+      </div>
+      <div id="tx-panel" class="nes-container is-rounded is-dark hide">
+        <p class="panel-eyebrow">Vault Transaction</p>
+        <h3 id="tx-panel-title">Cache Claim Ready</h3>
+        <p id="tx-panel-copy">Authorize a cache claim to crack the chest and bank the loot.</p>
+        <div class="tx-grid">
+          <div>
+            <span class="shell-label">Method</span>
+            <strong id="tx-method">claimCache()</strong>
+          </div>
+          <div>
+            <span class="shell-label">Signer</span>
+            <strong id="tx-signer">Offline</strong>
+          </div>
+          <div>
+            <span class="shell-label">Mode</span>
+            <strong id="tx-mode">Preview</strong>
+          </div>
+          <div>
+            <span class="shell-label">Reward</span>
+            <strong id="tx-reward">1 Cache Claim</strong>
+          </div>
+        </div>
+        <div class="shell-actions shell-actions-compact">
+          <button id="tx-confirm" class="shell-btn" type="button">Authorize</button>
+          <button id="tx-cancel" class="shell-btn shell-btn-muted" type="button">Later</button>
+        </div>
+      </div>
       <div id="inventory" class="nes-container is-rounded is-dark">
         <div>
           <p>Example inventory</p>
@@ -167,6 +370,32 @@
       </div>
     </div>
 
+    <div id="wallet-shell-root" hidden></div>
+    <script src="main.js" id="main"></script>
+    <script>
+      function markWalletUnavailable(reason) {
+        window.dispatchEvent(new CustomEvent("genesis-heist-shell-sync", {
+          detail: {
+            walletUnavailable: true,
+            walletUnavailableReason: reason
+          }
+        }));
+      }
+
+      if (!window.__genesisHeistDisableWalletShell) {
+        const walletScript = document.createElement("script");
+        walletScript.type = "module";
+        walletScript.src = "/src/wallet-shell.jsx";
+        walletScript.onerror = function() {
+          markWalletUnavailable("Wallet connect is available via npm run dev.");
+        };
+        document.body.appendChild(walletScript);
+        window.setTimeout(function() {
+          if (!window.genesisHeistWalletAPI) {
+            markWalletUnavailable("Wallet connect is available via npm run dev.");
+          }
+        }, 3500);
+      }
+    </script>
   </body>
-  <script src="main.js" id="main"></script>
 </html>

@@ -1,0 +1,59 @@
+{
+  "name": "hex-vault",
+  "version": "1.0.0",
+  "description": "Hex Vault: an INITIATE-native extraction roguelike with cache-claim transactions and reward mints.",
+  "main": "main.js",
+  "author": "Ilyas + Codex",
+  "license": "MIT",
+  "private": false,
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "start": "vite --force --host 127.0.0.1 --port 4173",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test": "echo \"No automated tests configured\"",
+    "contracts:compile": "hardhat compile",
+    "contracts:deploy": "node scripts/deploy-hex-vault.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/funboy322/hexvault.git"
+  },
+  "keywords": [
+    "initia",
+    "minievm",
+    "dorahacks",
+    "hackathon",
+    "web3-game",
+    "roguelike"
+  ],
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/funboy322/hexvault/issues"
+  },
+  "homepage": "https://github.com/funboy322/hexvault#readme",
+  "dependencies": {
+    "@initia/icons-react": "^2.1.0",
+    "@initia/interwovenkit-react": "^2.5.1",
+    "@initia/opinit.proto": "^1.0.3",
+    "@tanstack/react-query": "^5.96.2",
+    "@vitejs/plugin-react": "^6.0.1",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "viem": "^2.47.10",
+    "vite": "^8.0.5",
+    "vite-plugin-node-polyfills": "^0.26.0",
+    "wagmi": "^2.17.2"
+  },
+  "devDependencies": {
+    "@initia/initia-evm-contracts": "^0.1.2",
+    "@nomicfoundation/hardhat-ethers": "^4.0.7",
+    "@openzeppelin/contracts": "^5.0.0",
+    "dotenv": "^17.4.1",
+    "hardhat": "^3.3.0",
+    "playwright": "^1.59.1"
+  }
+}

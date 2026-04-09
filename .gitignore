@@ -3,3 +3,14 @@
 *.zip
 node_modules
 build
+dist
+.DS_Store
+.env
+artifacts
+cache
+deployments
+output/*
+!output/contract-check/
+!output/contract-check/game.png
+!output/contract-check/mint-disabled.png
+!output/contract-check/title.png

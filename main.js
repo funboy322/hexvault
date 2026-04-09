@@ -1,7 +1,73 @@
 (function(w) {
 
   // Update this string to set the game title
-  const gametitle = "My Rogue";
+  const gametitle = "Hex Vault";
+
+  const statLabels = {
+    hp: "Integrity",
+    xp: "Sync",
+    gold: "Glimmer",
+  };
+
+  const itemLabels = {
+    "*": "cache",
+    "g": "glimmer",
+  };
+
+  const baseTileGrid = {
+    width: 25,
+    height: 40,
+  };
+
+  const defaultRunMode = "silent";
+
+  const runModes = {
+    silent: {
+      key: "silent",
+      label: "Silent",
+      description: "Safer route: extra integrity, slower Warden, fewer cache claims.",
+      intro: "Silent route engaged. Breach the Hex Vault without waking the grid.",
+      mapWidth: baseTileGrid.width,
+      mapHeight: baseTileGrid.height,
+      itemCount: 12,
+      lootTable: ["*", "g"],
+      startingHp: 12,
+      sessionCharges: 3,
+      monsterHp: 10,
+      monsterPace: 2,
+      jamTurns: 2,
+    },
+    greedy: {
+      key: "greedy",
+      label: "Greedy",
+      description: "More cache claims and glimmer, but the Warden is tougher.",
+      intro: "Greedy route engaged. More claims, more pressure, more upside.",
+      mapWidth: baseTileGrid.width,
+      mapHeight: baseTileGrid.height,
+      itemCount: 20,
+      lootTable: ["*", "g", "g"],
+      startingHp: 10,
+      sessionCharges: 2,
+      monsterHp: 16,
+      monsterPace: 1,
+      jamTurns: 1,
+    },
+    speed: {
+      key: "speed",
+      label: "Speed",
+      description: "Smaller vault and faster extraction, but lower integrity.",
+      intro: "Speed route engaged. Hit the core, clear the vault, get out.",
+      mapWidth: 20,
+      mapHeight: 30,
+      itemCount: 9,
+      lootTable: ["*", "g"],
+      startingHp: 8,
+      sessionCharges: 4,
+      monsterHp: 12,
+      monsterPace: 1,
+      jamTurns: 2,
+    },
+  };
 
 
   /*****************
@@ -48,8 +114,8 @@
       "║": [32, 72], // room edge
       "o": [40, 72], // room corner
     },
-    width: 25,
-    height: 40
+    width: baseTileGrid.width,
+    height: baseTileGrid.height
   }
 
   // should we pay attention to click/touch events on the map
@@ -62,7 +128,7 @@
   const turnLengthMS = 200; // shortest time between turns
 
   // these map tiles are walkable
-  const walkable = [".", "*", "g"]
+  const walkable = [".", "*", "g", "o"]
 
   // these map tiles should not be replaced by room edges
   const noreplace = walkable.concat(["M", "╔", "╗", "╚", "╝", "═", "║"]);
@@ -156,6 +222,23 @@
     // as `x,y` so it can be checked against
     // the map keys above
     amulet: null,
+    // extraction uplink where the player returns
+    extraction: null,
+    // whether the shard has been secured
+    hasShard: false,
+    // selected run mode
+    runModeKey: defaultRunMode,
+    runMode: runModes[defaultRunMode],
+    // counters for the current run
+    runStats: null,
+    // last completed run summary for end screens
+    lastDebrief: null,
+    // remaining monster turns disabled by a ghost charge
+    ghostJamTurns: 0,
+    // active cache transaction preview
+    pendingCacheTx: null,
+    // reward mint states for successful runs
+    rewardState: null,
     // arrow handler
     lastArrow: null, // arrow keys held
     arrowInterval: null, // arrow key repeat
@@ -165,9 +248,411 @@
     cleanup: cleanup,
   };
 
+  const initiaShell = loadInitiaShell();
+
+  function defaultInitiaShell() {
+    return {
+      connected: false,
+      accountLabel: "Offline",
+      autoSign: false,
+      autoSignExpiresAt: null,
+      bridged: false,
+      bridgeAsset: "uinit",
+      bridgeSource: "initiation-2",
+      lastProof: "Pending",
+      proofSubmitted: false,
+      walletUnavailable: !!window.__genesisHeistDisableWalletShell,
+      walletUnavailableReason: window.__genesisHeistDisableWalletShell || null,
+    };
+  }
+
+  function loadInitiaShell() {
+    try {
+      const raw = window.localStorage.getItem("ghost-vault-initia-shell");
+      if (!raw) { return defaultInitiaShell(); }
+      return Object.assign(defaultInitiaShell(), JSON.parse(raw));
+    } catch (err) {
+      return defaultInitiaShell();
+    }
+  }
+
+  function saveInitiaShell() {
+    try {
+      window.localStorage.setItem("ghost-vault-initia-shell", JSON.stringify(initiaShell));
+    } catch (err) {}
+  }
+
+  function syncInitiaShell(nextState) {
+    Object.assign(initiaShell, defaultInitiaShell(), nextState || {});
+    saveInitiaShell();
+    renderInitiaShell();
+  }
+
+  function getWalletApi() {
+    const api = window.genesisHeistWalletAPI;
+    return api && typeof api.connect == "function" ? api : null;
+  }
+
+  function readExternalInitiaShell() {
+    try {
+      const raw = window.localStorage.getItem("ghost-vault-initia-shell");
+      if (!raw) { return null; }
+      return JSON.parse(raw);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function formatShellError(err) {
+    if (!err) { return "Wallet action failed."; }
+    if (typeof err == "string") { return err; }
+    if (err.shortMessage) { return err.shortMessage; }
+    if (err.message) { return err.message; }
+    return "Wallet action failed.";
+  }
+
+  function shortenAccount(value) {
+    if (!value || value.length < 12) { return value || "Offline"; }
+    return value.slice(0, 9) + "..." + value.slice(-4);
+  }
+
+  function makeMockInitiaAddress() {
+    const alphabet = "023456789acdefghjklmnpqrstuvwxyz";
+    let suffix = "";
+    for (let i=0; i<32; i++) {
+      suffix += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
+    return "init1" + suffix;
+  }
+
+  function formatExpiry(ts) {
+    if (!ts) { return "Disabled"; }
+    const dt = new Date(ts);
+    return dt.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+  }
+
+  function autosignSummary() {
+    if (!initiaShell.autoSign) { return "Disabled"; }
+    return "Active until " + formatExpiry(initiaShell.autoSignExpiresAt);
+  }
+
+  function defaultRewardState() {
+    return {
+      shardsStatus: "Locked",
+      nftStatus: "Locked",
+      shardsMinted: false,
+      nftMinted: false,
+    };
+  }
+
+  function renderInitiaShell() {
+    const walletText = initiaShell.connected ? shortenAccount(initiaShell.accountLabel) : "Offline";
+    const autoText = initiaShell.autoSign ? "Live" : "Disabled";
+    const bridgeText = initiaShell.bridged ? "Ready" : "Standby";
+    const proofText = initiaShell.proofSubmitted ? "Submitted" : initiaShell.lastProof;
+    const summary = initiaShell.walletUnavailable
+      ? initiaShell.walletUnavailableReason
+      : (initiaShell.connected
+        ? "Wallet connected. " + autosignSummary() + ". Bridge " + bridgeText.toLowerCase() + "."
+        : "Wallet offline. Bridge locked. AutoSign unavailable.");
+
+    const pairs = [
+      ["#wallet-status", walletText],
+      ["#game-wallet-status", walletText],
+      ["#autosign-status", autoText],
+      ["#game-autosign-status", autoText],
+      ["#bridge-status", bridgeText],
+      ["#game-bridge-status", bridgeText],
+      ["#proof-status", proofText],
+      ["#game-proof-status", proofText],
+      ["#shell-summary", summary],
+    ];
+
+    pairs.forEach(function(entry) {
+      const node = $(entry[0]);
+      if (node) { node.textContent = entry[1]; }
+    });
+
+    $$(".proof-status-line").forEach(function(node) {
+      node.textContent = proofText;
+    });
+
+    const connectButtons = ["#connect-wallet", "#game-connect-wallet"];
+    connectButtons.forEach(function(selector) {
+      const button = $(selector);
+      if (button) {
+        button.textContent = initiaShell.connected ? "Wallet Ready" : "Connect";
+        button.disabled = !!initiaShell.walletUnavailable;
+      }
+    });
+
+    const autosignButtons = ["#toggle-autosign", "#game-toggle-autosign"];
+    autosignButtons.forEach(function(selector) {
+      const button = $(selector);
+      if (button) {
+        button.textContent = initiaShell.autoSign ? "AutoSign On" : "Enable AutoSign";
+        button.disabled = !initiaShell.connected || !!initiaShell.walletUnavailable;
+      }
+    });
+
+    const bridgeButtons = ["#open-bridge", "#game-open-bridge"];
+    bridgeButtons.forEach(function(selector) {
+      const button = $(selector);
+      if (button) {
+        button.textContent = initiaShell.bridged ? "Bridge Ready" : "Bridge";
+        button.disabled = !initiaShell.connected || !!initiaShell.walletUnavailable;
+      }
+    });
+
+    ["#submit-proof-win", "#submit-proof-lose"].forEach(function(selector) {
+      const button = $(selector);
+      if (button) {
+        button.disabled = !initiaShell.connected || !Game.lastDebrief;
+        button.textContent = initiaShell.proofSubmitted ? "Proof Submitted" : "Submit Proof";
+        if (initiaShell.walletUnavailable) {
+          button.disabled = true;
+        }
+      }
+    });
+  }
+
+  function renderRewardState() {
+    const rewardState = Game.rewardState || defaultRewardState();
+    $$(".reward-token-stat").forEach(function(node) {
+      node.textContent = rewardState.shardsStatus;
+    });
+    $$(".reward-nft-stat").forEach(function(node) {
+      node.textContent = rewardState.nftStatus;
+    });
+
+    const tokenButton = $("#mint-shards-win");
+    if (tokenButton) {
+      tokenButton.disabled = !Game.lastDebrief || Game.lastDebrief.result != "success" || rewardState.shardsMinted;
+      tokenButton.textContent = rewardState.shardsMinted ? "Vault Shards Minted" : "Mint Vault Shards";
+    }
+
+    const nftButton = $("#mint-nft-win");
+    if (nftButton) {
+      nftButton.disabled = !Game.lastDebrief || Game.lastDebrief.result != "success" || rewardState.nftMinted;
+      nftButton.textContent = rewardState.nftMinted ? "Clearance NFT Minted" : "Mint Clearance NFT";
+    }
+  }
+
+  function renderCacheTxPanel() {
+    const panel = $("#tx-panel");
+    if (!panel) { return; }
+    if (!Game.pendingCacheTx) {
+      panel.classList.add("hide");
+      panel.classList.remove("show");
+      return;
+    }
+    const tx = Game.pendingCacheTx;
+    panel.classList.remove("hide");
+    panel.classList.add("show");
+    $("#tx-panel-title").textContent = tx.title;
+    $("#tx-panel-copy").textContent = tx.copy;
+    $("#tx-method").textContent = tx.method;
+    $("#tx-signer").textContent = tx.signer;
+    $("#tx-mode").textContent = tx.mode;
+    $("#tx-reward").textContent = tx.reward;
+    const confirmButton = $("#tx-confirm");
+    if (confirmButton) {
+      confirmButton.textContent = tx.confirmLabel;
+    }
+  }
+
+  function closeCacheTransaction() {
+    Game.pendingCacheTx = null;
+    renderCacheTxPanel();
+  }
+
+  function openCacheTransaction(key) {
+    Game.pendingCacheTx = {
+      key: key,
+      title: "Cache Claim Ready",
+      copy: initiaShell.connected
+        ? "Authorize the claim to crack this chest and move the loot into your run ledger."
+        : "Preview the claim flow now. Connect a wallet to turn chest opens into signed transactions.",
+      method: "claimCache()",
+      signer: initiaShell.connected ? shortenAccount(initiaShell.accountLabel) : "Offline session",
+      mode: initiaShell.connected ? (initiaShell.autoSign ? "AutoSign" : "Wallet confirm") : "Preview only",
+      reward: "1 cache claim + 1 glimmer",
+      confirmLabel: initiaShell.connected ? (initiaShell.autoSign ? "AutoSign Claim" : "Authorize Claim") : "Simulate Claim",
+    };
+    renderCacheTxPanel();
+    toast("Cache claim transaction prepared.");
+  }
+
+  function applyCacheClaim(key) {
+    Game.player.stats.gold += 1;
+    Game.player.stats.xp += 1;
+    Game.runStats.glimmerCollected += 1;
+    Game.runStats.cachesOpened += 1;
+    renderStats(Game.player.stats);
+    delete Game.items[key];
+    drawTile(Game, key);
+    toast("Cache claim settled. Hex dust banked.");
+    sfx["win"].play();
+  }
+
+  async function connectInitiaWallet(ev) {
+    ev && ev.preventDefault();
+    if (initiaShell.walletUnavailable) {
+      toast(initiaShell.walletUnavailableReason || "Wallet connect needs a local server.");
+      return;
+    }
+    const walletApi = getWalletApi();
+    if (walletApi) {
+      try {
+        if (initiaShell.connected) {
+          toast("Opening Initia wallet.");
+          await walletApi.openWallet();
+        } else {
+          toast("Opening Initia connect.");
+          await walletApi.connect();
+        }
+      } catch (err) {
+        toast(formatShellError(err));
+      }
+      return;
+    }
+    if (!initiaShell.connected) {
+      initiaShell.connected = true;
+      initiaShell.accountLabel = makeMockInitiaAddress();
+      initiaShell.autoSign = false;
+      initiaShell.autoSignExpiresAt = null;
+      initiaShell.lastProof = "Wallet Ready";
+      toast("Initia wallet connected. Social login session ready.");
+    } else {
+      toast("Initia wallet already connected.");
+    }
+    initiaShell.proofSubmitted = false;
+    saveInitiaShell();
+    renderInitiaShell();
+  }
+
+  async function toggleAutoSignShell(ev) {
+    ev && ev.preventDefault();
+    if (initiaShell.walletUnavailable) {
+      toast(initiaShell.walletUnavailableReason || "Wallet connect needs a local server.");
+      return;
+    }
+    const walletApi = getWalletApi();
+    if (walletApi) {
+      try {
+        if (!initiaShell.connected) {
+          toast("Connect wallet before enabling AutoSign.");
+        } else {
+          toast(initiaShell.autoSign ? "Disabling AutoSign..." : "Opening AutoSign setup...");
+        }
+        await walletApi.toggleAutoSign();
+      } catch (err) {
+        toast(formatShellError(err));
+      }
+      return;
+    }
+    if (!initiaShell.connected) {
+      toast("Connect wallet before enabling AutoSign.");
+      return;
+    }
+    initiaShell.autoSign = !initiaShell.autoSign;
+    initiaShell.autoSignExpiresAt = initiaShell.autoSign ? Date.now() + (30 * 60 * 1000) : null;
+    initiaShell.proofSubmitted = false;
+    toast(initiaShell.autoSign
+      ? "Ghost Wallet armed. AutoSign permissions scoped for this origin."
+      : "Ghost Wallet disabled.");
+    saveInitiaShell();
+    renderInitiaShell();
+  }
+
+  async function openBridgeShell(ev) {
+    ev && ev.preventDefault();
+    if (initiaShell.walletUnavailable) {
+      toast(initiaShell.walletUnavailableReason || "Wallet connect needs a local server.");
+      return;
+    }
+    const walletApi = getWalletApi();
+    if (walletApi) {
+      try {
+        toast(initiaShell.connected
+          ? "Opening Interwoven Bridge..."
+          : "Connect wallet before opening bridge.");
+        await walletApi.openBridge({
+          srcChainId: initiaShell.bridgeSource,
+          srcDenom: initiaShell.bridgeAsset,
+        });
+      } catch (err) {
+        toast(formatShellError(err));
+      }
+      return;
+    }
+    if (!initiaShell.connected) {
+      toast("Connect wallet before opening bridge.");
+      return;
+    }
+    initiaShell.bridged = true;
+    initiaShell.proofSubmitted = false;
+    initiaShell.lastProof = "Bridge Ready";
+    toast("Bridge route primed from " + initiaShell.bridgeSource + " with " + initiaShell.bridgeAsset + ".");
+    saveInitiaShell();
+    renderInitiaShell();
+  }
+
+  function markProofReady(resultLabel) {
+    initiaShell.lastProof = "Ready";
+    initiaShell.proofSubmitted = false;
+    saveInitiaShell();
+    renderInitiaShell();
+    if (resultLabel) {
+      toast(resultLabel + " run proof ready.");
+    }
+  }
+
+  async function submitRunProof(ev) {
+    ev && ev.preventDefault();
+    if (initiaShell.walletUnavailable) {
+      toast(initiaShell.walletUnavailableReason || "Wallet connect needs a local server.");
+      return;
+    }
+    const walletApi = getWalletApi();
+    if (walletApi) {
+      if (!Game.lastDebrief) {
+        toast("Finish a run before submitting proof.");
+        return;
+      }
+      try {
+        toast("Requesting wallet signature for run proof.");
+        await walletApi.submitProof(Game.lastDebrief);
+      } catch (err) {
+        toast(formatShellError(err));
+      }
+      return;
+    }
+    if (!initiaShell.connected) {
+      toast("Connect wallet before submitting run proof.");
+      return;
+    }
+    if (!Game.lastDebrief) {
+      toast("Finish a run before submitting proof.");
+      return;
+    }
+    initiaShell.proofSubmitted = true;
+    initiaShell.lastProof = "Submitted";
+    saveInitiaShell();
+    renderInitiaShell();
+    toast("Run proof signed for " + Game.lastDebrief.modeLabel + " mode.");
+  }
+
   // this gets called by the menu system
   // to launch the actual game
   function init(game) {
+    game.runMode = getRunMode(game.runModeKey);
+    tileOptions.width = game.runMode.mapWidth;
+    tileOptions.height = game.runMode.mapHeight;
+    game.runStats = makeRunStats(game.runMode);
+    game.lastDebrief = null;
+    game.pendingCacheTx = null;
+    game.rewardState = defaultRewardState();
     game.map = {};
     game.items = {};
     // first create a ROT.js display manager
@@ -193,6 +678,7 @@
     // kick everything off
     game.engine = new ROT.Engine(game.scheduler);
     game.engine.start();
+    toast(game.runMode.intro);
   }
 
   // this gets called at the end of the game when we want
@@ -216,6 +702,13 @@
       game.player = null;
       game.monsters = null;
       game.amulet = null;
+      game.extraction = null;
+      game.hasShard = false;
+      game.runMode = getRunMode(game.runModeKey);
+      game.runStats = null;
+      game.ghostJamTurns = 0;
+      game.pendingCacheTx = null;
+      game.rewardState = defaultRewardState();
     }
 
     // hide the toast message
@@ -273,6 +766,8 @@
     // starting tiles, which must be from the walkable list
     game.player = createBeing(makePlayer, freeCells);
     game.monsters = [createBeing(makeMonster, freeCells)];
+    game.extraction = game.player._x + "," + game.player._y;
+    game.map[game.extraction] = "o";
 
     // draw the map and items
     for (let key in game.map) {
@@ -286,7 +781,8 @@
 
   // here we are creating the treasure chest items
   function generateItems(game, freeCells) {
-    for (let i=0; i<15; i++) {
+    const mode = game.runMode || getRunMode(defaultRunMode);
+    for (let i=0; i<mode.itemCount; i++) {
       const key = takeFreeCell(freeCells);
       // the first chest contains the amulet
       if (!i) {
@@ -295,7 +791,7 @@
       } else {
         // add either a treasure chest
         // or a piece of gold to the map
-        game.items[key] = ROT.RNG.getItem(["*", "g"]);
+        game.items[key] = ROT.RNG.getItem(mode.lootTable);
       }
     }
   }
@@ -416,6 +912,7 @@
 
   // creates a player object with position, inventory, and stats
   function makePlayer(x, y) {
+    const mode = Game.runMode || getRunMode(defaultRunMode);
     return {
       // player's position
       _x: x,
@@ -426,11 +923,12 @@
       name: "you",
       // what the player is carrying
       inventory: [
-        ["x", "Axe (+5)"],
-        ["p", "Potion"]
+        ["x", "Ghost Key"],
+        ["p", "Phase Flask"]
       ],
+      sessionCharges: mode.sessionCharges,
       // the player's stats
-      stats: {"hp": 10, "xp": 1, "gold": 0},
+      stats: {"hp": mode.startingHp, "xp": 1, "gold": 0},
       // the ROT.js scheduler calls this method when it is time
       // for the player to act
       // what this does is lock the engine to take control
@@ -450,26 +948,35 @@
   // or The Amulet
   function checkItem(entity) {
     const key = entity._x + "," + entity._y;
-    if (key == Game.amulet) {
-      // the amulet is hit initiate the win flow below
+    if (key == Game.amulet && !Game.hasShard) {
+      Game.hasShard = true;
+      Game.runStats.shardRecovered = true;
+      Game.player.stats.xp += 5;
+      renderStats(Game.player.stats);
+      Game.player.inventory.push(["*", "Hex Core"]);
+      renderInventory(Game.player.inventory);
+      toast("Hex Core secured. Return to the uplink.");
+      sfx["win"].play();
+      delete Game.items[key];
+    } else if (key == Game.extraction && Game.hasShard) {
+      Game.runStats.extracted = true;
       win();
+    } else if (key == Game.extraction) {
+      toast("Uplink idle. Recover the Hex Core first.");
     } else if (Game.items[key] == "g") {
       // if the player stepped on gold
       // increment their gold stat,
       // show a message, re-render the stats
       // then play the pickup/win sound
       Game.player.stats.gold += 1;
+      Game.player.stats.xp += 1;
+      Game.runStats.glimmerCollected += 1;
       renderStats(Game.player.stats);
-      toast("You found gold!");
+      toast("You siphoned loose glimmer.");
       sfx["win"].play();
       delete Game.items[key];
     } else if (Game.items[key] == "*") {
-      // if an empty box is opened
-      // by replacing with a floor tile, show the user
-      // a message, and play the "empty" sound effect
-      toast("This chest is empty.");
-      sfx["empty"].play();
-      delete Game.items[key];
+      openCacheTransaction(key);
     }
     drawTile(Game, key);
   }
@@ -506,6 +1013,7 @@
       }, 250);
     } else {
       // we're taking a step
+      Game.runStats.steps += 1;
 
       // hide the toast message when the player moves
       hideToast();
@@ -542,6 +1050,7 @@
 
   // basic ROT.js entity with position and stats
   function makeMonster(x, y) {
+    const mode = Game.runMode || getRunMode(defaultRunMode);
     return {
       // monster position
       _x: x,
@@ -549,9 +1058,11 @@
       // which tile to draw the player with
       character: "M",
       // the name to display in combat
-      name: "the monster",
+      name: "the warden",
       // the monster's stats
-      stats: {"hp": 14},
+      stats: {"hp": mode.monsterHp},
+      pace: mode.monsterPace,
+      turns: 0,
       // called by the ROT.js scheduler
       act: monsterAct,
     }
@@ -562,6 +1073,15 @@
   function monsterAct() {
     // reference to the monster itself
     const m = this;
+    m.turns += 1;
+    if (Game.ghostJamTurns > 0) {
+      Game.ghostJamTurns -= 1;
+      renderStats(Game.player.stats);
+      return;
+    }
+    if (m.pace > 1 && m.turns % m.pace !== 0) {
+      return;
+    }
     // the monster wants to know where the player is
     const p = Game.player;
     // reference to the game map
@@ -619,11 +1139,15 @@
   function checkDeath(m) {
     if (m.stats.hp < 1) {
       if (m == Game.player) {
-        toast("You died!");
+        toast("Signal lost.");
         lose();
       } else {
         const key = m._x + "," + m._y;
         removeMonster(m);
+        Game.player.stats.xp += 3;
+        Game.runStats.wardensFractured += 1;
+        renderStats(Game.player.stats);
+        toast("The warden fractured. Sync stabilized.");
         sfx["kill"].play();
         return true;
       }
@@ -646,7 +1170,6 @@
 
   // this is how the player fights a monster
   function combat(hitter, receiver) {
-    const names = ["you", "the monster"];
     // a description of the combat to tell
     // the user what is happening
     let msg = [];
@@ -675,6 +1198,7 @@
   // this gets called when the player wins the game
   function win() {
     Game.engine.lock();
+    const debrief = buildRunSummary("success");
     // play the win sound effect a bunch of times
     for (let i=0; i<5; i++) {
       setTimeout(function() {
@@ -682,7 +1206,7 @@
       }, 100 * i);
     }
     // set our stats for the end screen
-    setEndScreenValues(Game.player.stats.xp, Game.player.stats.gold);
+    renderDebrief(debrief);
     // tear down the game
     destroy(Game);
     // show the blingy "win" screen to the user
@@ -705,8 +1229,9 @@
     sfx["lose"].play();
     // wait 2 seconds for the ghost animation to finish
     setTimeout(function() {
+      const debrief = buildRunSummary("failed");
       // set our stats for the end screen
-      setEndScreenValues(Game.player.stats.xp, Game.player.stats.gold);
+      renderDebrief(debrief);
       // tear down the game
       destroy(Game);
       // show the "lose" screen to the user
@@ -808,14 +1333,174 @@
     el.classList.remove("show");
     void(el.offsetHeight); // trigger CSS reflow
     el.classList.add("show");
+    renderInitiaShell();
     if (actionbutton) { actionbutton.focus(); };
   }
 
   // set the end-screen message to show
   // how well the player did
-  function setEndScreenValues(xp, gold) {
-    $$(".xp-stat").forEach(el=>el.textContent = Math.floor(xp));
-    $$(".gold-stat").forEach(el=>el.textContent = gold);
+  function setEndScreenValues(debrief) {
+    $$(".xp-stat").forEach(el=>el.textContent = Math.floor(debrief.sync));
+    $$(".gold-stat").forEach(el=>el.textContent = debrief.glimmer);
+  }
+
+  function setDebriefValues(debrief) {
+    $$(".run-mode-stat").forEach(el=>el.textContent = debrief.modeLabel);
+    $$(".result-stat").forEach(el=>el.textContent = debrief.resultLabel);
+    $$(".shard-stat").forEach(el=>el.textContent = debrief.shardLabel);
+    $$(".cache-stat").forEach(el=>el.textContent = debrief.cachesOpened);
+    $$(".step-stat").forEach(el=>el.textContent = debrief.steps);
+    $$(".charge-stat").forEach(el=>el.textContent = debrief.chargesUsed + "/" + debrief.chargesTotal);
+    $$(".warden-stat").forEach(el=>el.textContent = debrief.wardensFractured);
+    $$(".extract-stat").forEach(el=>el.textContent = debrief.extractionLabel);
+  }
+
+  function renderDebrief(debrief) {
+    Game.lastDebrief = debrief;
+    Game.rewardState = {
+      shardsStatus: debrief.result == "success" ? "Ready" : "Locked",
+      nftStatus: debrief.result == "success" ? "Eligible" : "Locked",
+      shardsMinted: false,
+      nftMinted: false,
+    };
+    setEndScreenValues(debrief);
+    setDebriefValues(debrief);
+    renderRewardState();
+    markProofReady(debrief.resultLabel);
+  }
+
+  function makeRunStats(mode) {
+    return {
+      runId: randomRunId(),
+      modeKey: mode.key,
+      startedAt: Date.now(),
+      steps: 0,
+      cachesOpened: 0,
+      glimmerCollected: 0,
+      chargesUsed: 0,
+      wardensFractured: 0,
+      shardRecovered: false,
+      extracted: false,
+      chargesTotal: mode.sessionCharges,
+    };
+  }
+
+  function buildRunSummary(result) {
+    const stats = Game.runStats || makeRunStats(Game.runMode || getRunMode(defaultRunMode));
+    const durationMs = Date.now() - stats.startedAt;
+    return {
+      runId: stats.runId,
+      result: result,
+      resultLabel: result == "success" ? "Extracted" : "Collapsed",
+      modeKey: Game.runMode.key,
+      modeLabel: Game.runMode.label,
+      shardRecovered: Game.hasShard,
+      shardLabel: Game.hasShard ? "Recovered" : "Missed",
+      extracted: !!stats.extracted,
+      extractionLabel: stats.extracted ? "Confirmed" : "Offline",
+      steps: stats.steps,
+      cachesOpened: stats.cachesOpened,
+      glimmer: Game.player.stats.gold,
+      sync: Game.player.stats.xp,
+      chargesUsed: stats.chargesUsed,
+      chargesTotal: stats.chargesTotal,
+      chargesLeft: Game.player.sessionCharges,
+      wardensFractured: stats.wardensFractured,
+      durationMs: durationMs,
+      durationSeconds: Math.max(1, Math.round(durationMs / 1000)),
+    };
+  }
+
+  async function confirmCacheTransaction(ev) {
+    ev && ev.preventDefault();
+    if (!Game.pendingCacheTx) { return; }
+    const tx = Game.pendingCacheTx;
+    const walletApi = getWalletApi();
+    if (walletApi && initiaShell.connected && typeof walletApi.signAction == "function") {
+      try {
+        toast(initiaShell.autoSign ? "Auto-signing cache claim." : "Requesting cache claim signature.");
+        await walletApi.signAction("cache-claim", {
+          runMode: Game.runMode.label,
+          reward: tx.reward,
+          tile: tx.key,
+        });
+      } catch (err) {
+        toast(formatShellError(err));
+        return;
+      }
+    }
+    applyCacheClaim(tx.key);
+    closeCacheTransaction();
+  }
+
+  function cancelCacheTransaction(ev) {
+    ev && ev.preventDefault();
+    if (!Game.pendingCacheTx) { return; }
+    toast("Cache claim parked. Re-enter the tile when you're ready.");
+    closeCacheTransaction();
+  }
+
+  async function mintRunReward(kind, ev) {
+    ev && ev.preventDefault();
+    if (!Game.lastDebrief || Game.lastDebrief.result != "success") {
+      toast("Extract successfully before minting rewards.");
+      return;
+    }
+    if (initiaShell.walletUnavailable) {
+      toast(initiaShell.walletUnavailableReason || "Wallet minting needs npm run dev.");
+      return;
+    }
+    if (!initiaShell.connected) {
+      toast("Connect wallet before minting rewards.");
+      return;
+    }
+
+    const rewardState = Game.rewardState || defaultRewardState();
+    const walletApi = getWalletApi();
+
+    try {
+      if (walletApi && typeof walletApi.mintReward == "function") {
+        const mintResult = await walletApi.mintReward(kind, Game.lastDebrief);
+        if (mintResult && mintResult.hash) {
+          toast("Mint sent onchain: " + mintResult.hash.slice(0, 10) + "...");
+        }
+      }
+      if (kind == "shards") {
+        rewardState.shardsMinted = true;
+        rewardState.shardsStatus = "Minted";
+        toast("Vault Shards mint authorized.");
+      } else {
+        rewardState.nftMinted = true;
+        rewardState.nftStatus = "Minted";
+        toast("Clearance NFT mint authorized.");
+      }
+      Game.rewardState = rewardState;
+      renderRewardState();
+    } catch (err) {
+      toast(formatShellError(err));
+    }
+  }
+
+  function mintShardsReward(ev) {
+    return mintRunReward("shards", ev);
+  }
+
+  function mintNftReward(ev) {
+    return mintRunReward("nft", ev);
+  }
+
+  function randomRunId() {
+    const bytes = new Uint8Array(32);
+    if (window.crypto && typeof window.crypto.getRandomValues == "function") {
+      window.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < bytes.length; i++) {
+        bytes[i] = Math.floor(Math.random() * 256);
+      }
+    }
+    return "0x" + Array.from(bytes).map(function(byte) {
+      return byte.toString(16).padStart(2, "0");
+    }).join("");
   }
 
   // updates the contents of the inventory UI
@@ -864,8 +1549,18 @@
   function renderStats(stats) {
     const st = $("#hud");
     st.innerHTML = "";
+    if (Game.runMode) {
+      attach(st, el("span", {}, ["Mode: " + Game.runMode.label]));
+    }
+    if (Game.player) {
+      attach(st, el("span", {}, ["Charges: " + Game.player.sessionCharges]));
+    }
+    if (Game.ghostJamTurns > 0) {
+      attach(st, el("span", {}, ["Jam: " + Game.ghostJamTurns]));
+    }
     for (let s in stats) {
-      attach(st, el("span", {}, [s.toUpperCase() + ": " + stats[s]]));
+      const label = statLabels[s] || s.toUpperCase();
+      attach(st, el("span", {}, [label + ": " + stats[s]]));
     }
   }
 
@@ -921,10 +1616,11 @@
   // "You have found a sneaky wurzel."
   function toast(message) {
     const m = $("#message");
+    if (!m) { return; }
     // if current scheduler act is player
     // then clear our messages first
     // or if we're hiding the messages anyway
-    if (Game.scheduler._current == Game.player ||
+    if ((Game.scheduler && Game.scheduler._current == Game.player) ||
         m.className.indexOf("show") == -1) {
       m.innerHTML = "";
     }
@@ -990,13 +1686,14 @@
   function handlePointing(ev) {
     ev.preventDefault();
     if (Game.touchScreen) { return; }
+    if (Game.pendingCacheTx) { return; }
     const g = $("#game");
     // where on the map the click or touch occurred
     const cx = (ev["touches"] ? ev.touches[0].clientX : ev.clientX);
     const cy = (ev["touches"] ? ev.touches[0].clientY : ev.clientY)
     const x = cx - (g.offsetWidth / 2);
     const y = cy - (g.offsetHeight / 2) -
-          (game.touchScreen ? touchOffsetY : 0) * window.devicePixelRatio;
+          (Game.touchScreen ? touchOffsetY : 0) * window.devicePixelRatio;
     // figure out which quadrant was clicked relative to the player
     const qs = Math.ceil((Math.floor(
               (Math.atan2(y, x) + Math.PI) /
@@ -1010,19 +1707,36 @@
   // and the position of the player is updated
   function keyHandler(ev) {
     const code = ev.keyCode;
+    if (Game.pendingCacheTx && code != 27) {
+      ev.preventDefault();
+      return;
+    }
     // prevent zoom
     if (code == 187 || code == 189) {
       ev.preventDefault();
       return;
     }
     // full screen
-    if (code == 70 && ev.altKey && ev.ctrlKey && ev.shiftKey) {
-      document.body.requestFullscreen();
-      console.log("Full screen pressed.");
+    if (code == 70 && !ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      } else {
+        document.body.requestFullscreen();
+      }
+      return;
+    }
+    if (code == 27 && document.fullscreenElement) {
+      document.exitFullscreen();
       return;
     }
     if (code == 81) { destroy(Game); return; }
+    if (code == 27 && Game.pendingCacheTx) { cancelCacheTransaction(ev); return; }
     if (code == 73) { toggleInventory(ev, true); return; }
+    if (code == 32) {
+      ev.preventDefault();
+      activateGhostCharge();
+      return;
+    }
     // if (code == 27) { toggleInventory(ev, true, true); return; } ; escape button should only close
     if (code == 190) { Game.engine.unlock(); return; } // skip turn
     /* one of numpad directions? */
@@ -1038,6 +1752,7 @@
   // when the on-screen arrow buttons are clicked
   function handleArrowTouch(ev) {
     ev.preventDefault();
+    if (Game.pendingCacheTx) { return; }
     if (ev.target["id"] == "btn-skip") {
       Game.engine.unlock(); return;
     }
@@ -1113,6 +1828,9 @@
   // this function gets called from the first screen
   // when the "play" button is clicked.
   function startGame(ev) {
+    Game.runModeKey = getSelectedRunMode();
+    Game.runMode = getRunMode(Game.runModeKey);
+    Game.ghostJamTurns = 0;
     showScreen("game");
     sfx["rubber"].play();
     // if this was a touch event show the arrows buttons
@@ -1145,6 +1863,68 @@
   function cleanup() {
     destroy(Game);
     $("#play").removeEventListener(clickevt, startGame);
+    ["#connect-wallet", "#game-connect-wallet"].forEach(function(selector) {
+      const node = $(selector);
+      node && node.removeEventListener("click", connectInitiaWallet);
+    });
+    ["#toggle-autosign", "#game-toggle-autosign"].forEach(function(selector) {
+      const node = $(selector);
+      node && node.removeEventListener("click", toggleAutoSignShell);
+    });
+    ["#open-bridge", "#game-open-bridge"].forEach(function(selector) {
+      const node = $(selector);
+      node && node.removeEventListener("click", openBridgeShell);
+    });
+    const txConfirm = $("#tx-confirm");
+    txConfirm && txConfirm.removeEventListener("click", confirmCacheTransaction);
+    const txCancel = $("#tx-cancel");
+    txCancel && txCancel.removeEventListener("click", cancelCacheTransaction);
+    ["#submit-proof-win", "#submit-proof-lose"].forEach(function(selector) {
+      const node = $(selector);
+      node && node.removeEventListener("click", submitRunProof);
+    });
+    const mintShards = $("#mint-shards-win");
+    mintShards && mintShards.removeEventListener("click", mintShardsReward);
+    const mintNft = $("#mint-nft-win");
+    mintNft && mintNft.removeEventListener("click", mintNftReward);
+  }
+
+  function activateGhostCharge() {
+    if (!Game.player || !Game.engine) { return; }
+    if (Game.player.sessionCharges < 1) {
+      toast("No Ghost Charges left.");
+      sfx["miss"].play();
+      return;
+    }
+    if (Game.ghostJamTurns > 0) {
+      toast("Signal Jam already active.");
+      sfx["empty"].play();
+      return;
+    }
+    Game.player.sessionCharges -= 1;
+    Game.runStats.chargesUsed += 1;
+    Game.ghostJamTurns = Game.runMode.jamTurns;
+    renderStats(Game.player.stats);
+    toast("Ghost Charge spent. Signal Jam online.");
+    sfx["choice"].play();
+    Game.engine.unlock();
+  }
+
+  function getRunMode(key) {
+    return runModes[key] || runModes[defaultRunMode];
+  }
+
+  function getSelectedRunMode() {
+    const selected = document.querySelector("input[name='run-mode']:checked");
+    return selected ? selected.value : defaultRunMode;
+  }
+
+  function updateRunModeDescription() {
+    const mode = getRunMode(getSelectedRunMode());
+    const desc = $("#run-mode-desc");
+    if (desc) {
+      desc.textContent = mode.description;
+    }
   }
 
 
@@ -1155,10 +1935,24 @@
 
   // this code is called at load time and sets the game title
   // to the `gametitle` variable at the top
-  document.querySelectorAll(".game-title-text")
-  .forEach(function(t) {
-    t.textContent = gametitle;
-  })
+  const titleNodes = Array.from(document.querySelectorAll(".game-title-text"));
+  const titleWords = gametitle.split(" ");
+  titleNodes.forEach(function(t, index) {
+    t.textContent = titleWords[index] || gametitle;
+  });
+
+  window.addEventListener("genesis-heist-shell-sync", function(ev) {
+    if (ev.detail) {
+      syncInitiaShell(ev.detail);
+    }
+  });
+
+  window.addEventListener("storage", function(ev) {
+    if (ev.key == "ghost-vault-initia-shell") {
+      const snapshot = readExternalInitiaShell();
+      snapshot && syncInitiaShell(snapshot);
+    }
+  });
 
   // listen for the start game button
   $("#play").addEventListener(clickevt, startGame);
@@ -1184,6 +1978,35 @@
       el.addEventListener("click",
           handleMenuChange.bind(null, el));
     });
+    document.querySelectorAll("input[name='run-mode']")
+    .forEach(function(el) {
+      el.addEventListener("change", updateRunModeDescription);
+      el.addEventListener("click", updateRunModeDescription);
+    });
+    ["#connect-wallet", "#game-connect-wallet"].forEach(function(selector) {
+      const node = $(selector);
+      node && node.addEventListener("click", connectInitiaWallet);
+    });
+    ["#toggle-autosign", "#game-toggle-autosign"].forEach(function(selector) {
+      const node = $(selector);
+      node && node.addEventListener("click", toggleAutoSignShell);
+    });
+    ["#open-bridge", "#game-open-bridge"].forEach(function(selector) {
+      const node = $(selector);
+      node && node.addEventListener("click", openBridgeShell);
+    });
+    const txConfirm = $("#tx-confirm");
+    txConfirm && txConfirm.addEventListener("click", confirmCacheTransaction);
+    const txCancel = $("#tx-cancel");
+    txCancel && txCancel.addEventListener("click", cancelCacheTransaction);
+    ["#submit-proof-win", "#submit-proof-lose"].forEach(function(selector) {
+      const node = $(selector);
+      node && node.addEventListener("click", submitRunProof);
+    });
+    const mintShards = $("#mint-shards-win");
+    mintShards && mintShards.addEventListener("click", mintShardsReward);
+    const mintNft = $("#mint-nft-win");
+    mintNft && mintNft.addEventListener("click", mintNftReward);
     // listen for inventory interactions
     $("#inventory").addEventListener(clickevt, toggleInventory);
     // listen for "close modal" ok buttons
@@ -1202,6 +2025,135 @@
     };
   }
 
+  updateRunModeDescription();
+  renderInitiaShell();
+  renderCacheTxPanel();
+  renderRewardState();
+
   w["rbb"] = Game;
+  w["ghostVaultDebug"] = {
+    showDebrief: function(result) {
+      const mode = Game.runMode || getRunMode(defaultRunMode);
+      Game.runMode = mode;
+      if (!Game.runStats) {
+        Game.runStats = makeRunStats(mode);
+      }
+      if (!Game.player) {
+        Game.player = {
+          stats: { hp: mode.startingHp, xp: 7, gold: 3 },
+          sessionCharges: Math.max(0, mode.sessionCharges - 1),
+          inventory: [],
+        };
+      }
+      const summary = buildRunSummary(result == "success" ? "success" : "failed");
+      if (result == "success") {
+        summary.shardRecovered = true;
+        summary.shardLabel = "Recovered";
+        summary.extracted = true;
+        summary.extractionLabel = "Confirmed";
+      }
+      renderDebrief(summary);
+      showScreen(result == "success" ? "win" : "lose");
+      return summary;
+    },
+    showCacheTx: function() {
+      Game.pendingCacheTx = {
+        key: "preview",
+        title: "Cache Claim Ready",
+        copy: "Preview the vault claim flow before moving it onchain.",
+        method: "claimCache()",
+        signer: initiaShell.connected ? shortenAccount(initiaShell.accountLabel) : "Offline session",
+        mode: initiaShell.connected ? (initiaShell.autoSign ? "AutoSign" : "Wallet confirm") : "Preview only",
+        reward: "1 cache claim + 1 glimmer",
+        confirmLabel: initiaShell.connected ? "Authorize Claim" : "Simulate Claim",
+      };
+      showScreen("game");
+      renderCacheTxPanel();
+      return Game.pendingCacheTx;
+    },
+  };
+
+  function currentScreen() {
+    const active = document.querySelector(".screen.show");
+    return active ? active.id : (Game.engine ? "game" : "title");
+  }
+
+  function listVisibleItems() {
+    return Object.entries(Game.items).map(function(entry) {
+      const pos = posFromKey(entry[0]);
+      return {
+        kind: itemLabels[entry[1]] || entry[1],
+        tile: entry[1],
+        x: pos[0],
+        y: pos[1],
+      };
+    });
+  }
+
+  window.render_game_to_text = function() {
+    const payload = {
+      mode: currentScreen(),
+      coordinateSystem: "origin top-left; x increases right; y increases down",
+      runMode: Game.runMode ? {
+        key: Game.runMode.key,
+        label: Game.runMode.label,
+        description: Game.runMode.description,
+        mapWidth: tileOptions.width,
+        mapHeight: tileOptions.height,
+      } : null,
+      initiaShell: {
+        connected: initiaShell.connected,
+        accountLabel: shortenAccount(initiaShell.accountLabel),
+        autoSign: initiaShell.autoSign,
+        autoSignExpiresAt: initiaShell.autoSignExpiresAt,
+        bridged: initiaShell.bridged,
+        proofStatus: initiaShell.proofSubmitted ? "Submitted" : initiaShell.lastProof,
+      },
+      pendingCacheTx: Game.pendingCacheTx ? {
+        method: Game.pendingCacheTx.method,
+        signer: Game.pendingCacheTx.signer,
+        reward: Game.pendingCacheTx.reward,
+        mode: Game.pendingCacheTx.mode,
+      } : null,
+      rewardState: Game.rewardState,
+      debrief: Game.lastDebrief,
+      objective: Game.amulet ? {
+        kind: "hex-core",
+        x: posFromKey(Game.amulet)[0],
+        y: posFromKey(Game.amulet)[1],
+        recovered: Game.hasShard,
+      } : null,
+      extraction: Game.extraction ? {
+        x: posFromKey(Game.extraction)[0],
+        y: posFromKey(Game.extraction)[1],
+      } : null,
+      player: Game.player ? {
+        x: Game.player._x,
+        y: Game.player._y,
+        stats: Game.player.stats,
+        hasShard: Game.hasShard,
+        sessionCharges: Game.player.sessionCharges,
+        inventory: Game.player.inventory.map(function(item) { return item[1]; }),
+      } : null,
+      ghostJamTurns: Game.ghostJamTurns,
+      monsters: (Game.monsters || []).map(function(monster) {
+        return {
+          name: monster.name,
+          x: monster._x,
+          y: monster._y,
+          hp: monster.stats.hp,
+        };
+      }),
+      items: listVisibleItems(),
+      toast: $("#message") ? $("#message").textContent.trim() : "",
+    };
+    return JSON.stringify(payload);
+  };
+
+  window.advanceTime = function(ms) {
+    return new Promise(function(resolve) {
+      window.setTimeout(resolve, ms);
+    });
+  };
   
 })(window);
