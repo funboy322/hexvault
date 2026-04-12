@@ -250,6 +250,11 @@
         <p>You recovered the Hex Core.</p>
         <p>You left with <span class="gold-stat"></span> glimmer and <span class="xp-stat"></span> sync.</p>
         <p class="proof-line">Run Proof <span class="proof-status-line">Pending</span></p>
+        <div class="reward-wallet-card">
+          <p>Wallet <span id="win-wallet-status">Offline</span></p>
+          <p>AutoSign <span id="win-autosign-status">Disabled</span></p>
+          <button id="win-connect-wallet" class="shell-btn shell-btn-wide" type="button">Connect Wallet</button>
+        </div>
         <div class="mint-grid">
           <p>Vault Shards <span class="reward-token-stat">Ready</span></p>
           <p>Clearance NFT <span class="reward-nft-stat">Ready</span></p>
@@ -269,6 +274,7 @@
           <button id="mint-nft-win" class="nes-btn is-success shell-proof-btn" type="button">Mint Clearance NFT</button>
           <button id="submit-proof-win" class="nes-btn is-success shell-proof-btn" type="button">Submit Proof</button>
         </div>
+        <p id="reward-feedback" class="reward-feedback">Connect a wallet to mint your onchain rewards.</p>
       </div>
       <button class="nes-btn is-success action">Ok</button>
     </div>

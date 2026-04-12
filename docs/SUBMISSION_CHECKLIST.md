@@ -33,6 +33,7 @@
 - `Mint Vault Shards` sends an onchain transaction
 - `Mint Clearance NFT` sends an onchain transaction
 - At least one successful tx hash is captured for the submission
+- If recording under time pressure, `hexVaultDebug.mintReady()` jumps straight to the reward screen
 
 ## Demo Video Outline
 
@@ -52,3 +53,5 @@
 - Verify no secrets are committed
 - Verify screenshots and links are public
 - Verify README is readable from top to bottom
+- Paste the live contract addresses into the DoraHacks form
+- Include one short sentence that `Clearance Pass` is an onchain proof NFT with generated SVG metadata

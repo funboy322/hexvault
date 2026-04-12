@@ -463,6 +463,10 @@ a:hover {
   border-color: rgba(255, 255, 255, 0.08);
 }
 
+.shell-btn-wide {
+  width: 100%;
+}
+
 .partner-list {
   display: flex;
   flex-wrap: wrap;
@@ -595,6 +599,25 @@ a:hover {
   color: var(--signal);
 }
 
+.reward-wallet-card {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(61, 58, 57, 0.85);
+  text-align: left;
+}
+
+.reward-wallet-card p {
+  margin: 8px 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--text-soft);
+}
+
+.reward-wallet-card span {
+  color: var(--text);
+}
+
 .proof-line {
   margin: 10px 0 0;
   color: var(--text-soft);
@@ -612,6 +635,14 @@ a:hover {
   display: grid;
   gap: 12px;
   margin-top: 18px;
+}
+
+.reward-feedback {
+  margin: 14px 0 0;
+  color: var(--text-soft);
+  font-size: 0.76rem;
+  line-height: 1.7;
+  text-align: left;
 }
 
 .sprite {

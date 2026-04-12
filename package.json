@@ -16,7 +16,8 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "echo \"No automated tests configured\"",
     "contracts:compile": "hardhat compile",
-    "contracts:deploy": "node scripts/deploy-hex-vault.js"
+    "contracts:deploy": "node scripts/deploy-hex-vault.js",
+    "contracts:verify-mint": "node scripts/verify-mint-hex-vault.js"
   },
   "repository": {
     "type": "git",

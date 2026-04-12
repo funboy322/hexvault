@@ -286,6 +286,7 @@
     Object.assign(initiaShell, defaultInitiaShell(), nextState || {});
     saveInitiaShell();
     renderInitiaShell();
+    renderRewardState();
   }
 
   function getWalletApi() {
@@ -336,6 +337,13 @@
     return "Active until " + formatExpiry(initiaShell.autoSignExpiresAt);
   }
 
+  function setRewardFeedback(message, tone) {
+    const node = $("#reward-feedback");
+    if (!node) { return; }
+    node.textContent = message || "";
+    node.dataset.tone = tone || "neutral";
+  }
+
   function defaultRewardState() {
     return {
       shardsStatus: "Locked",
@@ -359,8 +367,10 @@
     const pairs = [
       ["#wallet-status", walletText],
       ["#game-wallet-status", walletText],
+      ["#win-wallet-status", walletText],
       ["#autosign-status", autoText],
       ["#game-autosign-status", autoText],
+      ["#win-autosign-status", autoText],
       ["#bridge-status", bridgeText],
       ["#game-bridge-status", bridgeText],
       ["#proof-status", proofText],
@@ -377,11 +387,11 @@
       node.textContent = proofText;
     });
 
-    const connectButtons = ["#connect-wallet", "#game-connect-wallet"];
+    const connectButtons = ["#connect-wallet", "#game-connect-wallet", "#win-connect-wallet"];
     connectButtons.forEach(function(selector) {
       const button = $(selector);
       if (button) {
-        button.textContent = initiaShell.connected ? "Wallet Ready" : "Connect";
+        button.textContent = initiaShell.connected ? "Wallet Ready" : "Connect Wallet";
         button.disabled = !!initiaShell.walletUnavailable;
       }
     });
@@ -427,14 +437,26 @@
 
     const tokenButton = $("#mint-shards-win");
     if (tokenButton) {
-      tokenButton.disabled = !Game.lastDebrief || Game.lastDebrief.result != "success" || rewardState.shardsMinted;
+      tokenButton.disabled = !Game.lastDebrief || Game.lastDebrief.result != "success" || rewardState.shardsMinted || !initiaShell.connected;
       tokenButton.textContent = rewardState.shardsMinted ? "Vault Shards Minted" : "Mint Vault Shards";
     }
 
     const nftButton = $("#mint-nft-win");
     if (nftButton) {
-      nftButton.disabled = !Game.lastDebrief || Game.lastDebrief.result != "success" || rewardState.nftMinted;
+      nftButton.disabled = !Game.lastDebrief || Game.lastDebrief.result != "success" || rewardState.nftMinted || !initiaShell.connected;
       nftButton.textContent = rewardState.nftMinted ? "Clearance NFT Minted" : "Mint Clearance NFT";
+    }
+
+    if (!Game.lastDebrief || Game.lastDebrief.result != "success") {
+      setRewardFeedback("Extract successfully to unlock reward minting.", "neutral");
+    } else if (!initiaShell.connected) {
+      setRewardFeedback("Connect a wallet on this screen to mint Hex Vault rewards onchain.", "warning");
+    } else if (rewardState.shardsMinted && rewardState.nftMinted) {
+      setRewardFeedback("Both rewards are minted onchain for this run.", "success");
+    } else if (rewardState.shardsMinted || rewardState.nftMinted) {
+      setRewardFeedback("One reward is minted. You can mint the remaining reward now.", "success");
+    } else {
+      setRewardFeedback("Wallet ready. Mint Vault Shards and Clearance NFT for this run.", "neutral");
     }
   }
 
@@ -509,6 +531,7 @@
           await walletApi.openWallet();
         } else {
           toast("Opening Initia connect.");
+          setRewardFeedback("Approve wallet connection, then return here to mint rewards.", "neutral");
           await walletApi.connect();
         }
       } catch (err) {
@@ -529,6 +552,7 @@
     initiaShell.proofSubmitted = false;
     saveInitiaShell();
     renderInitiaShell();
+    renderRewardState();
   }
 
   async function toggleAutoSignShell(ev) {
@@ -563,6 +587,7 @@
       : "Ghost Wallet disabled.");
     saveInitiaShell();
     renderInitiaShell();
+    renderRewardState();
   }
 
   async function openBridgeShell(ev) {
@@ -596,6 +621,7 @@
     toast("Bridge route primed from " + initiaShell.bridgeSource + " with " + initiaShell.bridgeAsset + ".");
     saveInitiaShell();
     renderInitiaShell();
+    renderRewardState();
   }
 
   function markProofReady(resultLabel) {
@@ -603,6 +629,7 @@
     initiaShell.proofSubmitted = false;
     saveInitiaShell();
     renderInitiaShell();
+    renderRewardState();
     if (resultLabel) {
       toast(resultLabel + " run proof ready.");
     }
@@ -640,6 +667,7 @@
     initiaShell.lastProof = "Submitted";
     saveInitiaShell();
     renderInitiaShell();
+    renderRewardState();
     toast("Run proof signed for " + Game.lastDebrief.modeLabel + " mode.");
   }
 
@@ -1451,6 +1479,7 @@
       return;
     }
     if (!initiaShell.connected) {
+      setRewardFeedback("Connect a wallet before minting onchain rewards.", "warning");
       toast("Connect wallet before minting rewards.");
       return;
     }
@@ -1460,23 +1489,33 @@
 
     try {
       if (walletApi && typeof walletApi.mintReward == "function") {
+        setRewardFeedback(
+          kind == "shards"
+            ? "Approve the Vault Shards transaction in your wallet."
+            : "Approve the Clearance NFT transaction in your wallet.",
+          "neutral",
+        );
         const mintResult = await walletApi.mintReward(kind, Game.lastDebrief);
         if (mintResult && mintResult.hash) {
+          setRewardFeedback("Onchain mint sent: " + mintResult.hash.slice(0, 10) + "...", "success");
           toast("Mint sent onchain: " + mintResult.hash.slice(0, 10) + "...");
         }
       }
       if (kind == "shards") {
         rewardState.shardsMinted = true;
         rewardState.shardsStatus = "Minted";
+        setRewardFeedback("Vault Shards minted successfully.", "success");
         toast("Vault Shards mint authorized.");
       } else {
         rewardState.nftMinted = true;
         rewardState.nftStatus = "Minted";
+        setRewardFeedback("Clearance NFT minted successfully.", "success");
         toast("Clearance NFT mint authorized.");
       }
       Game.rewardState = rewardState;
       renderRewardState();
     } catch (err) {
+      setRewardFeedback(formatShellError(err), "warning");
       toast(formatShellError(err));
     }
   }
@@ -1863,7 +1902,7 @@
   function cleanup() {
     destroy(Game);
     $("#play").removeEventListener(clickevt, startGame);
-    ["#connect-wallet", "#game-connect-wallet"].forEach(function(selector) {
+    ["#connect-wallet", "#game-connect-wallet", "#win-connect-wallet"].forEach(function(selector) {
       const node = $(selector);
       node && node.removeEventListener("click", connectInitiaWallet);
     });
@@ -1983,7 +2022,7 @@
       el.addEventListener("change", updateRunModeDescription);
       el.addEventListener("click", updateRunModeDescription);
     });
-    ["#connect-wallet", "#game-connect-wallet"].forEach(function(selector) {
+    ["#connect-wallet", "#game-connect-wallet", "#win-connect-wallet"].forEach(function(selector) {
       const node = $(selector);
       node && node.addEventListener("click", connectInitiaWallet);
     });
@@ -2030,6 +2069,28 @@
   renderCacheTxPanel();
   renderRewardState();
 
+  function buildDebugSuccessSummary() {
+    const mode = Game.runMode || getRunMode(defaultRunMode);
+    Game.runMode = mode;
+    Game.hasShard = true;
+    Game.ghostJamTurns = 0;
+    Game.runStats = makeRunStats(mode);
+    Game.runStats.steps = 24;
+    Game.runStats.cachesOpened = 3;
+    Game.runStats.glimmerCollected = 4;
+    Game.runStats.chargesUsed = 1;
+    Game.runStats.wardensFractured = 1;
+    Game.runStats.shardRecovered = true;
+    Game.runStats.extracted = true;
+    Game.runStats.startedAt = Date.now() - 96 * 1000;
+    Game.player = {
+      stats: { hp: Math.max(1, mode.startingHp - 2), xp: 12, gold: 4 },
+      sessionCharges: Math.max(0, mode.sessionCharges - 1),
+      inventory: [["x", "Ghost Key"], ["p", "Phase Flask"], ["*", "Hex Core"]],
+    };
+    return buildRunSummary("success");
+  }
+
   w["rbb"] = Game;
   w["ghostVaultDebug"] = {
     showDebrief: function(result) {
@@ -2056,6 +2117,19 @@
       showScreen(result == "success" ? "win" : "lose");
       return summary;
     },
+    fastWin: function() {
+      const summary = buildDebugSuccessSummary();
+      renderDebrief(summary);
+      showScreen("win");
+      return summary;
+    },
+    mintReady: function() {
+      const summary = buildDebugSuccessSummary();
+      renderDebrief(summary);
+      showScreen("win");
+      toast("Debug mint path ready. Connect wallet and mint.");
+      return summary;
+    },
     showCacheTx: function() {
       Game.pendingCacheTx = {
         key: "preview",
@@ -2071,7 +2145,35 @@
       renderCacheTxPanel();
       return Game.pendingCacheTx;
     },
+    command: function(value) {
+      const normalized = String(value || "").trim().toLowerCase();
+      if (normalized == "win" || normalized == "fast-win") {
+        return this.fastWin();
+      }
+      if (normalized == "mint" || normalized == "mint-ready") {
+        return this.mintReady();
+      }
+      if (normalized == "lose") {
+        return this.showDebrief("failed");
+      }
+      if (normalized == "cache") {
+        return this.showCacheTx();
+      }
+      return {
+        ok: false,
+        available: ["win", "mint-ready", "lose", "cache"],
+      };
+    },
+    help: function() {
+      return [
+        "ghostVaultDebug.fastWin()",
+        "ghostVaultDebug.mintReady()",
+        "ghostVaultDebug.command('mint-ready')",
+        "ghostVaultDebug.showCacheTx()",
+      ];
+    },
   };
+  w["hexVaultDebug"] = w["ghostVaultDebug"];
 
   function currentScreen() {
     const active = document.querySelector(".screen.show");

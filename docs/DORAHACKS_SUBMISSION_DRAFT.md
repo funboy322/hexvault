@@ -61,6 +61,18 @@ Hex Vault specifically uses Initia-native tooling and flows:
   - prevents duplicate reward claims
   - calculates shard reward onchain
 
+Current live deployment on Initia MiniEVM:
+
+- Vault Shards: `0x223234543f579ddb77325fcbf4398ba3a5dd7b47`
+- Clearance Pass: `0xc61674e7473b89f856162a2529ac44d0ea19a343`
+- Hex Vault Rewards: `0x604aca04f3154c523f63f31f7456cef50c6c8df3`
+
+Deployment tx hashes:
+
+- VaultShards: `0x9cf4a308fcc9763ed3e067ae1a68975858a2994e847b05cc2e8dc3f0b3467586`
+- ClearancePass: `0x50433fd74469564fbc111b43f0d33f624368513a7393dc8e57e426b50521f511`
+- HexVaultRewards: `0x1bad604a27a0e590cfe2d5d347bf5ec6f27082bd8d9a867ef230e5d0ef2d9c4a`
+
 ## User Flow
 
 1. Open Hex Vault and connect wallet
@@ -78,6 +90,7 @@ Hex Vault specifically uses Initia-native tooling and flows:
 - wallet-native UX shell
 - MiniEVM reward contracts
 - frontend reward mint integration
+- onchain `Clearance Pass` NFT with Base64 metadata and SVG art
 - submission-ready landing page and docs
 
 ## Attribution
@@ -90,9 +103,14 @@ Hex Vault is built on top of the MIT-licensed `Roguelike Browser Boilerplate` by
 - Demo video: `REPLACE_WITH_VIDEO_URL`
 - Live app: `REPLACE_WITH_LIVE_URL_IF_AVAILABLE`
 - Contract addresses:
-  - Vault Shards: `REPLACE_AFTER_DEPLOY`
-  - Clearance Pass: `REPLACE_AFTER_DEPLOY`
-  - Hex Vault Rewards: `REPLACE_AFTER_DEPLOY`
+  - Vault Shards: `0x223234543f579ddb77325fcbf4398ba3a5dd7b47`
+  - Clearance Pass: `0xc61674e7473b89f856162a2529ac44d0ea19a343`
+  - Hex Vault Rewards: `0x604aca04f3154c523f63f31f7456cef50c6c8df3`
+
+## Final Notes For Submission Form
+
+- The NFT is not placeholder art. `Clearance Pass` is an onchain proof NFT with generated SVG image and Base64 metadata.
+- For demo recording, use `hexVaultDebug.mintReady()` in the browser console to jump directly to the reward screen if needed.
 
 ## Suggested Track
 

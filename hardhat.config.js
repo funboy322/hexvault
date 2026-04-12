@@ -4,9 +4,9 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const MINIEVM_RPC_URL =
-  process.env.MINIEVM_RPC_URL || "https://json-rpc.minievm-2.initia.xyz";
+  process.env.MINIEVM_RPC_URL || "https://jsonrpc-evm-1.anvil.asia-southeast.initia.xyz";
 const MINIEVM_CHAIN_ID = Number(
-  process.env.MINIEVM_CHAIN_ID || "2594729740794688",
+  process.env.MINIEVM_CHAIN_ID || "2124225178762456",
 );
 const PRIVATE_KEY = process.env.PRIVATE_KEY
   ? process.env.PRIVATE_KEY.startsWith("0x")

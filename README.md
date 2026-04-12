@@ -72,6 +72,28 @@ Build production assets:
 npm run build
 ```
 
+Verify live reward minting directly against MiniEVM:
+
+```bash
+npm run contracts:verify-mint
+```
+
+## Live Contracts
+
+Deployed on Initia MiniEVM (`chainId: 2124225178762456`):
+
+- `Vault Shards`: `0x223234543f579ddb77325fcbf4398ba3a5dd7b47`
+- `Clearance Pass`: `0xc61674e7473b89f856162a2529ac44d0ea19a343`
+- `Hex Vault Rewards`: `0x604aca04f3154c523f63f31f7456cef50c6c8df3`
+
+Deployment proof is stored in [deployments/minievm-2124225178762456.json](./deployments/minievm-2124225178762456.json).
+
+Deployment transactions:
+
+- `VaultShards`: `0x9cf4a308fcc9763ed3e067ae1a68975858a2994e847b05cc2e8dc3f0b3467586`
+- `ClearancePass`: `0x50433fd74469564fbc111b43f0d33f624368513a7393dc8e57e426b50521f511`
+- `HexVaultRewards`: `0x1bad604a27a0e590cfe2d5d347bf5ec6f27082bd8d9a867ef230e5d0ef2d9c4a`
+
 ## Contracts
 
 Compile contracts:
@@ -88,18 +110,23 @@ cp .env.example .env
 npm run contracts:deploy
 ```
 
-Full step-by-step deployment notes are in [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
+Full step-by-step deployment notes, including the live addresses currently used by the local frontend, are in [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md).
 
-After deployment, copy the emitted contract addresses into:
+## Fast Testing
 
-- `VITE_VAULT_SHARDS_CONTRACT`
-- `VITE_CLEARANCE_PASS_CONTRACT`
-- `VITE_HEX_VAULT_REWARDS_CONTRACT`
+To jump straight to the reward screen without replaying a full run, open the browser console and use:
 
-Then restart:
+```js
+hexVaultDebug.mintReady()
+```
 
-```bash
-npm start
+Other useful shortcuts:
+
+```js
+hexVaultDebug.fastWin()
+hexVaultDebug.command("mint-ready")
+hexVaultDebug.command("lose")
+hexVaultDebug.showCacheTx()
 ```
 
 ## Submission Checklist
@@ -120,13 +147,13 @@ A working checklist is available in [docs/SUBMISSION_CHECKLIST.md](./docs/SUBMIS
 ## Current Status
 
 - Browser game and landing page are working locally
-- Wallet shell is integrated
-- Reward contracts compile successfully
-- Frontend contract mint flow is wired
-- Live onchain minting still requires:
-  - funded MiniEVM deployer key
-  - live contract deployment
-  - `.env` contract addresses
+- Wallet shell is integrated through `@initia/interwovenkit-react`
+- Reward contracts are deployed on Initia MiniEVM
+- `Vault Shards` and `Clearance Pass` mint flow is wired to live contracts
+- Remaining hackathon work is packaging:
+  - record demo video
+  - capture one clean successful mint session
+  - add final demo link to the repo and submission
 
 ## Attribution
 

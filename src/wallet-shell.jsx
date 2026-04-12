@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { writeContract } from "viem/actions";
 import {
   createConfig,
   http,
@@ -46,6 +47,8 @@ const wagmiConfig = createConfig({
 });
 
 const queryClient = new QueryClient();
+const WALLET_READY_RETRY_MS = 350;
+const WALLET_READY_TIMEOUT_MS = 8_000;
 
 function defaultShellState() {
   return {
@@ -152,6 +155,42 @@ function buildRunClaim(debrief) {
     extracted: Boolean(safe.extracted),
     shardRecovered: Boolean(safe.shardRecovered),
   };
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function buildWriteOverrides(publicClient, walletClient) {
+  const gasPrice = await publicClient.getGasPrice();
+  return {
+    chain: miniEvmChain,
+    account: walletClient.account,
+    type: "legacy",
+    gasPrice,
+  };
+}
+
+async function resolveMiniEvmContext(currentContext) {
+  let latest = currentContext;
+  const deadline = Date.now() + WALLET_READY_TIMEOUT_MS;
+
+  if (latest.chainId !== miniEvmChain.id && typeof latest.switchChainAsync === "function") {
+    await latest.switchChainAsync({ chainId: miniEvmChain.id });
+  }
+
+  while (Date.now() < deadline) {
+    const liveContext = window.genesisHeistWalletAPI?.getMiniEvmContext?.();
+    if (liveContext) {
+      latest = Object.assign({}, latest, liveContext);
+    }
+    if (latest.walletClient && latest.publicClient) {
+      return latest;
+    }
+    await sleep(WALLET_READY_RETRY_MS);
+  }
+
+  throw new Error("MiniEVM wallet client is still preparing. Wait 2-3 seconds after Connect and try again.");
 }
 
 function WalletBridge() {
@@ -275,27 +314,30 @@ function WalletBridge() {
         if (!hexVaultRewardsConfigured()) {
           throw new Error("Rewards contract address is not configured in .env.");
         }
-        if (!walletClient || !publicClient) {
-          throw new Error("MiniEVM wallet client is not ready yet.");
-        }
-        if (chainId !== miniEvmChain.id && typeof switchChainAsync === "function") {
-          await switchChainAsync({ chainId: miniEvmChain.id });
-        }
+
+        const readyContext = await resolveMiniEvmContext({
+          walletClient,
+          publicClient,
+          chainId,
+          switchChainAsync,
+        });
 
         const claim = buildRunClaim(debrief);
         const signature = await signMessageAsync({
           message: buildMintMessage(kind, debrief, accountLabel),
         });
-        const hash = await walletClient.writeContract({
+        const txOverrides = await buildWriteOverrides(
+          readyContext.publicClient,
+          readyContext.walletClient,
+        );
+        const hash = await writeContract(readyContext.walletClient, {
           address: HEX_VAULT_REWARDS_ADDRESS,
           abi: HEX_VAULT_REWARDS_ABI,
           functionName: kind === "shards" ? "mintVaultShards" : "mintClearancePass",
           args: [claim],
-          chain: miniEvmChain,
-          account: walletClient.account,
-          type: "legacy",
+          ...txOverrides,
         });
-        await publicClient.waitForTransactionReceipt({ hash });
+        await readyContext.publicClient.waitForTransactionReceipt({ hash });
         writeShellState({
           lastProof: kind === "shards" ? "Shards Minted Onchain" : "NFT Minted Onchain",
           proofSignature: hash,
@@ -307,6 +349,12 @@ function WalletBridge() {
         disconnect();
         writeShellState(defaultShellState());
       },
+      getMiniEvmContext: () => ({
+        walletClient,
+        publicClient,
+        chainId,
+        switchChainAsync,
+      }),
     };
 
     window.genesisHeistWalletAPI = api;

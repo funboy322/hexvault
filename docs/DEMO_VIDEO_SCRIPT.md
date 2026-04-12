@@ -67,6 +67,12 @@ Show:
 - returning to extraction
 - debrief screen
 
+Fast backup if you only need to capture the mint flow:
+
+- open DevTools
+- run `hexVaultDebug.mintReady()`
+- record from the reward screen
+
 Voiceover:
 
 `A successful extraction creates a run summary that can be converted into onchain rewards.`
@@ -116,3 +122,4 @@ Voiceover:
 - use one clean successful run
 - keep tx hashes visible at least briefly
 - mention the repo and contracts at the end
+- keep the wallet account connected before attempting the mint buttons

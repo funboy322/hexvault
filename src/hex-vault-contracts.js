@@ -1,10 +1,10 @@
 import { defineChain, isAddress } from "viem";
 
 const DEFAULT_MINIEVM_CHAIN_ID = Number(
-  import.meta.env.VITE_MINIEVM_CHAIN_ID || "2594729740794688",
+  import.meta.env.VITE_MINIEVM_CHAIN_ID || "2124225178762456",
 );
 const DEFAULT_MINIEVM_RPC_URL =
-  import.meta.env.VITE_MINIEVM_RPC_URL || "https://json-rpc.minievm-2.initia.xyz";
+  import.meta.env.VITE_MINIEVM_RPC_URL || "https://jsonrpc-evm-1.anvil.asia-southeast.initia.xyz";
 
 export const miniEvmChain = defineChain({
   id: DEFAULT_MINIEVM_CHAIN_ID,

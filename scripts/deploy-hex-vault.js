@@ -20,8 +20,9 @@ const artifact = (name) =>
     ),
   );
 
-const rpcUrl = process.env.MINIEVM_RPC_URL || "https://json-rpc.minievm-2.initia.xyz";
-const chainId = Number(process.env.MINIEVM_CHAIN_ID || "2594729740794688");
+const rpcUrl =
+  process.env.MINIEVM_RPC_URL || "https://jsonrpc-evm-1.anvil.asia-southeast.initia.xyz";
+const chainId = Number(process.env.MINIEVM_CHAIN_ID || "2124225178762456");
 const rawPrivateKey = process.env.PRIVATE_KEY;
 
 if (!rawPrivateKey) {
@@ -57,6 +58,9 @@ const walletClient = createWalletClient({
   transport: http(),
 });
 
+const DEFAULT_DEPLOY_GAS = 20_000_000n;
+const DEFAULT_CALL_GAS = 500_000n;
+
 async function waitForAddress(hash) {
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
   if (!receipt.contractAddress) {
@@ -65,30 +69,45 @@ async function waitForAddress(hash) {
   return receipt.contractAddress;
 }
 
+async function resolveTxOverrides(gas) {
+  const gasPrice = await publicClient.getGasPrice();
+  return {
+    chain,
+    account,
+    type: "legacy",
+    gasPrice,
+    gas,
+  };
+}
+
 async function main() {
   const vaultShardsArtifact = artifact("VaultShards");
   const clearancePassArtifact = artifact("ClearancePass");
   const rewardsArtifact = artifact("HexVaultRewards");
+  const balance = await publicClient.getBalance({ address: account.address });
 
   console.log("Deploying with account:", account.address);
   console.log("RPC:", rpcUrl);
   console.log("Chain ID:", chainId);
+  console.log("Balance (wei):", balance.toString());
+
+  if (balance === 0n) {
+    throw new Error(
+      `Deployer ${account.address} has 0 INIT on MiniEVM. Fund the wallet first, then rerun npm run contracts:deploy.`,
+    );
+  }
 
   const vaultShardsHash = await walletClient.deployContract({
     abi: vaultShardsArtifact.abi,
     bytecode: vaultShardsArtifact.bytecode,
-    chain,
-    account,
-    type: "legacy",
+    ...(await resolveTxOverrides(DEFAULT_DEPLOY_GAS)),
   });
   const vaultShards = await waitForAddress(vaultShardsHash);
 
   const clearancePassHash = await walletClient.deployContract({
     abi: clearancePassArtifact.abi,
     bytecode: clearancePassArtifact.bytecode,
-    chain,
-    account,
-    type: "legacy",
+    ...(await resolveTxOverrides(DEFAULT_DEPLOY_GAS)),
   });
   const clearancePass = await waitForAddress(clearancePassHash);
 
@@ -96,9 +115,7 @@ async function main() {
     abi: rewardsArtifact.abi,
     bytecode: rewardsArtifact.bytecode,
     args: [vaultShards, clearancePass],
-    chain,
-    account,
-    type: "legacy",
+    ...(await resolveTxOverrides(DEFAULT_DEPLOY_GAS)),
   });
   const rewards = await waitForAddress(rewardsHash);
 
@@ -113,18 +130,16 @@ async function main() {
     client: { wallet: walletClient, public: publicClient },
   });
 
-  const transferVaultHash = await vaultShardsContract.write.transferOwnership([rewards], {
-    chain,
-    account,
-    type: "legacy",
-  });
+  const transferVaultHash = await vaultShardsContract.write.transferOwnership(
+    [rewards],
+    await resolveTxOverrides(DEFAULT_CALL_GAS),
+  );
   await publicClient.waitForTransactionReceipt({ hash: transferVaultHash });
 
-  const transferPassHash = await clearancePassContract.write.transferOwnership([rewards], {
-    chain,
-    account,
-    type: "legacy",
-  });
+  const transferPassHash = await clearancePassContract.write.transferOwnership(
+    [rewards],
+    await resolveTxOverrides(DEFAULT_CALL_GAS),
+  );
   await publicClient.waitForTransactionReceipt({ hash: transferPassHash });
 
   const deployment = {
