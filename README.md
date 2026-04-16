@@ -129,32 +129,6 @@ hexVaultDebug.command("lose")
 hexVaultDebug.showCacheTx()
 ```
 
-## Submission Checklist
-
-Before DoraHacks submission, make sure the repo includes:
-
-- project description and user flow
-- install and run instructions
-- contract deployment instructions
-- contract addresses after live deployment
-- demo video link
-- screenshots or gameplay GIFs
-- clear statement of what is onchain
-- attribution for the original MIT base repo
-
-A working checklist is available in [docs/SUBMISSION_CHECKLIST.md](./docs/SUBMISSION_CHECKLIST.md).
-
-## Current Status
-
-- Browser game and landing page are working locally
-- Wallet shell is integrated through `@initia/interwovenkit-react`
-- Reward contracts are deployed on Initia MiniEVM
-- `Vault Shards` and `Clearance Pass` mint flow is wired to live contracts
-- Remaining hackathon work is packaging:
-  - record demo video
-  - capture one clean successful mint session
-  - add final demo link to the repo and submission
-
 ## Attribution
 
 Hex Vault is built on top of the open-source [Roguelike Browser Boilerplate](https://github.com/chr15m/roguelike-browser-boilerplate), which is released under the MIT License.
